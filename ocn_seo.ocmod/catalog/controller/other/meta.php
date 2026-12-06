@@ -1,0 +1,433 @@
+<?php
+namespace Opencart\Catalog\Controller\Extension\OcnSeo\Other;
+/**
+ * Class Meta
+ *
+ * Tags in the page head: canonical, the page number in the title and description of a listing,
+ * noindex with X-Robots-Tag, Open Graph and Twitter Card.
+ *
+ * @package Opencart\Catalog\Controller\Extension\OcnSeo\Other
+ */
+class Meta extends \Opencart\System\Engine\Controller {
+	/**
+	 * Event before the header view: title, description, canonical and the X-Robots-Tag header.
+	 *
+	 * catalog/view/common/header/before
+	 *
+	 * @param string               $route
+	 * @param array<string, mixed> $data
+	 * @param string               $code
+	 * @param string               $output
+	 *
+	 * @return void
+	 */
+	public function before(string &$route, array &$data, string &$code, string &$output): void {
+		if (!$this->config->get('other_seo_status')) {
+			return;
+		}
+
+		$this->load->language('extension/ocn_seo/other/seo', 'ocn_seo');
+
+		$page_route = $this->getRoute();
+		$page = (int)($this->request->get['page'] ?? 1);
+
+		// Second and further pages of a listing differ from the first one in title and description.
+		if ($this->config->get('other_seo_pagination') && $page > 1) {
+			$format = $this->language->get('ocn_seo_text_page');
+
+			$suffix = sprintf($format != 'ocn_seo_text_page' ? $format : ' — %s', $page);
+
+			if (isset($data['title']) && !str_contains((string)$data['title'], $suffix)) {
+				$data['title'] .= $suffix;
+			}
+
+			if (!empty($data['description']) && !str_contains((string)$data['description'], $suffix)) {
+				$data['description'] .= $suffix;
+			}
+		}
+
+		if ($this->config->get('other_seo_canonical')) {
+			$links = $this->getLinks($page_route, max(1, $page));
+
+			if ($links) {
+				$data['links'] = array_filter((array)($data['links'] ?? []), fn(array $link): bool => !isset($links[$link['rel'] ?? '']));
+
+				// Links of the document come with &amp;, the header prints them as they are.
+				foreach ($links as $rel => $href) {
+					$href = str_replace('&', '&amp;', $href);
+
+					$data['links'][$href] = ['href' => $href, 'rel' => $rel];
+				}
+			}
+		}
+
+		$data['ocn_seo_canonical'] = '';
+
+		foreach ((array)($data['links'] ?? []) as $link) {
+			if (($link['rel'] ?? '') == 'canonical') {
+				$data['ocn_seo_canonical'] = (string)$link['href'];
+			}
+		}
+
+		$data['ocn_seo_noindex'] = $this->config->get('other_seo_noindex') && $this->isNoindex($page_route);
+
+		if ($data['ocn_seo_noindex']) {
+			$this->response->addHeader('X-Robots-Tag: noindex, follow');
+		}
+	}
+
+	/**
+	 * Event after the header view: meta robots, Open Graph and Twitter Card after the base tag.
+	 *
+	 * catalog/view/common/header/after
+	 *
+	 * @param string               $route
+	 * @param array<string, mixed> $data
+	 * @param string               $output
+	 *
+	 * @return void
+	 */
+	public function after(string &$route, array &$data, string &$output): void {
+		if (!$this->config->get('other_seo_status')) {
+			return;
+		}
+
+		$tags = [];
+
+		if (!empty($data['ocn_seo_noindex'])) {
+			$tags[] = '<meta name="robots" content="noindex, follow"/>';
+		}
+
+		if ($this->config->get('other_seo_og')) {
+			$tags = array_merge($tags, $this->getOpenGraph($data));
+		}
+
+		if (!$tags) {
+			return;
+		}
+
+		$html = implode("\n  ", $tags) . "\n  ";
+
+		if (preg_match('/<base [^>]*>\s*/i', $output, $match, PREG_OFFSET_CAPTURE)) {
+			$output = substr_replace($output, $match[0][0] . $html, $match[0][1], strlen($match[0][0]));
+		} elseif (stripos($output, '</head>') !== false) {
+			$output = substr_replace($output, $html . '</head>', (int)stripos($output, '</head>'), 7);
+		}
+	}
+
+	/**
+	 * Canonical (and for a blog topic prev and next) of the pages OpenCart misses or gets wrong:
+	 * the home page, information pages and articles have none, a category may be opened by a
+	 * part of its path, a blog topic loses its topic_id.
+	 *
+	 * @param string $route
+	 * @param int    $page
+	 *
+	 * @return array<string, string> href by rel
+	 */
+	private function getLinks(string $route, int $page): array {
+		$language = 'language=' . $this->config->get('config_language');
+		$paged = $page > 1 ? '&page=' . $page : '';
+
+		switch ($route) {
+			case 'common/home':
+				return ['canonical' => $this->getHomeUrl()];
+			case 'information/information':
+				$information_id = (int)($this->request->get['information_id'] ?? 0);
+
+				return $information_id ? ['canonical' => $this->link('information/information', $language . '&information_id=' . $information_id)] : [];
+			case 'cms/blog.info':
+				$article_id = (int)($this->request->get['article_id'] ?? 0);
+
+				return $article_id ? ['canonical' => $this->link('cms/blog.info', $language . '&article_id=' . $article_id)] : [];
+			case 'product/category':
+				$path = $this->getCategoryPath((string)($this->request->get['path'] ?? ''));
+
+				return $path ? ['canonical' => $this->link('product/category', $language . '&path=' . $path . $paged)] : [];
+			case 'cms/blog':
+				$topic_id = (int)($this->request->get['topic_id'] ?? 0);
+
+				if (!$topic_id) {
+					return [];
+				}
+
+				$links = ['canonical' => $this->link('cms/blog', $language . '&topic_id=' . $topic_id . $paged)];
+
+				// OpenCart gives prev and next without the topic: keep them, with the topic.
+				foreach ($this->document->getLinks() as $link) {
+					if (in_array($link['rel'], ['prev', 'next'])) {
+						parse_str((string)parse_url(str_replace('&amp;', '&', $link['href']), PHP_URL_QUERY), $query);
+
+						$number = (int)($query['page'] ?? ($link['rel'] == 'prev' ? $page - 1 : $page + 1));
+
+						$links[$link['rel']] = $this->link('cms/blog', $language . '&topic_id=' . $topic_id . ($number > 1 ? '&page=' . $number : ''));
+					}
+				}
+
+				return $links;
+		}
+
+		return [];
+	}
+
+	/**
+	 * Full path of the category of the last id in the path: 27 and 20_27 both give 20_27.
+	 *
+	 * @param string $path
+	 *
+	 * @return string
+	 */
+	private function getCategoryPath(string $path): string {
+		$parts = explode('_', $path);
+		$category_id = (int)end($parts);
+
+		if (!$category_id) {
+			return '';
+		}
+
+		$query = $this->db->query("SELECT GROUP_CONCAT(`path_id` ORDER BY `level` SEPARATOR '_') AS `path` FROM `" . DB_PREFIX . "category_path` WHERE `category_id` = '" . $category_id . "'");
+
+		return (string)($query->row['path'] ?? '');
+	}
+
+	/**
+	 * Home page: the store root for the default language, the language address for the others.
+	 *
+	 * @return string
+	 */
+	private function getHomeUrl(): string {
+		$code = (string)$this->config->get('config_language');
+
+		if ($code == $this->config->get('config_language_catalog')) {
+			return (string)$this->config->get('config_url');
+		}
+
+		$url = (string)preg_replace('/([?&])route=common\/home(&|$)/', '$1', $this->link('common/home', 'language=' . $code));
+
+		return rtrim(str_replace('?&', '?', $url), '?&');
+	}
+
+	/**
+	 * Does the page close itself from indexing: by its route or by a parameter in the address.
+	 *
+	 * @param string $route
+	 *
+	 * @return bool
+	 */
+	private function isNoindex(string $route): bool {
+		foreach ($this->getList('other_seo_noindex_routes') as $pattern) {
+			if ($this->match($pattern, $route)) {
+				return true;
+			}
+		}
+
+		$params = array_diff(array_keys($this->request->get), ['route', '_route_', 'language']);
+
+		foreach ($this->getList('other_seo_noindex_params') as $pattern) {
+			foreach ($params as $param) {
+				if ($this->match($pattern, (string)$param)) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Open Graph and Twitter Card tags.
+	 *
+	 * @param array<string, mixed> $data header data
+	 *
+	 * @return array<int, string>
+	 */
+	private function getOpenGraph(array $data): array {
+		$route = $this->getRoute();
+
+		$type = 'website';
+		$image = '';
+
+		switch ($route) {
+			case 'product/product':
+				$this->load->model('catalog/product');
+
+				$info = $this->model_catalog_product->getProduct((int)($this->request->get['product_id'] ?? 0));
+
+				$type = 'product';
+				$image = (string)($info['image'] ?? '');
+				break;
+			case 'product/category':
+				$this->load->model('catalog/category');
+
+				$parts = explode('_', (string)($this->request->get['path'] ?? ''));
+				$info = $this->model_catalog_category->getCategory((int)end($parts));
+
+				$image = (string)($info['image'] ?? '');
+				break;
+			case 'product/manufacturer.info':
+				$this->load->model('catalog/manufacturer');
+
+				$info = $this->model_catalog_manufacturer->getManufacturer((int)($this->request->get['manufacturer_id'] ?? 0));
+
+				$image = (string)($info['image'] ?? '');
+				break;
+			case 'cms/blog.info':
+				$this->load->model('cms/article');
+
+				$info = $this->model_cms_article->getArticle((int)($this->request->get['article_id'] ?? 0));
+
+				$type = 'article';
+				$image = (string)($info['image'] ?? '');
+				break;
+		}
+
+		if ($image === '' || !is_file(DIR_IMAGE . $image)) {
+			$image = is_file(DIR_IMAGE . $this->config->get('config_logo')) ? (string)$this->config->get('config_logo') : '';
+		}
+
+		$image_url = $image !== '' ? $this->config->get('config_url') . 'image/' . implode('/', array_map('rawurlencode', explode('/', $image))) : '';
+
+		$title = $this->text((string)($data['title'] ?? ''));
+		$description = $this->text((string)($data['description'] ?? ''));
+
+		$tags = [];
+
+		$tags[] = $this->property('og:type', $type);
+		$tags[] = $this->property('og:site_name', $this->text((string)$this->config->get('config_name')));
+		$tags[] = $this->property('og:title', $title);
+
+		if ($description !== '') {
+			$tags[] = $this->property('og:description', $description);
+		}
+
+		if (!empty($data['ocn_seo_canonical'])) {
+			$tags[] = $this->property('og:url', str_replace('&amp;', '&', (string)$data['ocn_seo_canonical']));
+		}
+
+		if ($image_url) {
+			$tags[] = $this->property('og:image', $image_url);
+		}
+
+		$locale = $this->getLocale();
+
+		if ($locale) {
+			$tags[] = $this->property('og:locale', $locale);
+		}
+
+		$tags[] = '<meta name="twitter:card" content="' . ($image_url && $type != 'website' ? 'summary_large_image' : 'summary') . '"/>';
+		$tags[] = '<meta name="twitter:title" content="' . $this->escape($title) . '"/>';
+
+		if ($description !== '') {
+			$tags[] = '<meta name="twitter:description" content="' . $this->escape($description) . '"/>';
+		}
+
+		if ($image_url) {
+			$tags[] = '<meta name="twitter:image" content="' . $this->escape($image_url) . '"/>';
+		}
+
+		return $tags;
+	}
+
+	/**
+	 * og:locale from the locale of the language: ru_RU.
+	 *
+	 * @return string
+	 */
+	private function getLocale(): string {
+		$this->load->model('localisation/language');
+
+		$language_info = $this->model_localisation_language->getLanguage((int)$this->config->get('config_language_id'));
+
+		foreach (explode(',', (string)($language_info['locale'] ?? '')) as $locale) {
+			if (preg_match('/^([a-z]{2})_([A-Z]{2})/', trim($locale), $match)) {
+				return $match[1] . '_' . $match[2];
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Current route, common/home when the address has none.
+	 *
+	 * @return string
+	 */
+	private function getRoute(): string {
+		$route = (string)($this->request->get['route'] ?? '');
+
+		return $route !== '' ? str_replace('|', '.', $route) : 'common/home';
+	}
+
+	/**
+	 * Comma separated setting as a list.
+	 *
+	 * @param string $key
+	 *
+	 * @return array<int, string>
+	 */
+	private function getList(string $key): array {
+		return array_values(array_filter(array_map('trim', preg_split('/[\s,]+/', (string)$this->config->get($key)) ?: [])));
+	}
+
+	/**
+	 * Pattern with * at the end: a prefix, otherwise the whole value.
+	 *
+	 * @param string $pattern
+	 * @param string $value
+	 *
+	 * @return bool
+	 */
+	private function match(string $pattern, string $value): bool {
+		if (str_ends_with($pattern, '*')) {
+			return str_starts_with($value, substr($pattern, 0, -1));
+		}
+
+		return $value === $pattern;
+	}
+
+	/**
+	 * Link
+	 *
+	 * @param string $route
+	 * @param string $args
+	 *
+	 * @return string
+	 */
+	private function link(string $route, string $args): string {
+		return str_replace('&amp;', '&', $this->url->link($route, $args));
+	}
+
+	/**
+	 * Plain text of a value stored with HTML entities, on one line.
+	 *
+	 * @param string $value
+	 *
+	 * @return string
+	 */
+	private function text(string $value): string {
+		return trim((string)preg_replace('/\s+/u', ' ', strip_tags(html_entity_decode($value, ENT_QUOTES, 'UTF-8'))));
+	}
+
+	/**
+	 * Property
+	 *
+	 * @param string $property
+	 * @param string $content
+	 *
+	 * @return string
+	 */
+	private function property(string $property, string $content): string {
+		return '<meta property="' . $property . '" content="' . $this->escape($content) . '"/>';
+	}
+
+	/**
+	 * Escape
+	 *
+	 * @param string $value
+	 *
+	 * @return string
+	 */
+	private function escape(string $value): string {
+		return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+	}
+}

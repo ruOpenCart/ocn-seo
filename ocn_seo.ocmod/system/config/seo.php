@@ -92,6 +92,24 @@ foreach (['error/not_found' => 'not_found', 'common/home' => 'home'] as $trigger
 
 unset($trigger, $code);
 
+$_['ocn_seo_events'][] = [
+	'code'        => 'ocn_seo_meta_before',
+	'description' => 'Page number in the title and description of a listing, canonical where OpenCart misses or gets it wrong, X-Robots-Tag on pages closed from indexing.',
+	'trigger'     => 'catalog/view/common/header/before',
+	'action'      => 'extension/ocn_seo/other/meta.before',
+	'status'      => 1,
+	'sort_order'  => 0
+];
+
+$_['ocn_seo_events'][] = [
+	'code'        => 'ocn_seo_meta_after',
+	'description' => 'Meta robots noindex, Open Graph and Twitter Card tags in the page head.',
+	'trigger'     => 'catalog/view/common/header/after',
+	'action'      => 'extension/ocn_seo/other/meta.after',
+	'status'      => 1,
+	'sort_order'  => 0
+];
+
 // Parts of the sitemap: storefront route and its parameter, sitemap-<type>-<page>.xml.
 $_['ocn_seo_sitemap_types'] = [
 	'home'         => ['route' => 'common/home', 'param' => ''],
@@ -145,6 +163,7 @@ Sitemap: {sitemap}
 // translit: simple (shch, kh, ts) or gost (GOST 7.79-2000 B: shh, x, cz).
 // sitemap_limit: addresses in one part of the sitemap, at most 50 000; sitemap_cache: hours, 0 is no cache.
 // robots: robots.txt template, empty is ocn_seo_robots_default.
+// noindex_routes, noindex_params: comma separated, * at the end matches the beginning.
 $_['ocn_seo_settings'] = [
 	'other_seo_status'         => '1',
 	'other_seo_autofill'       => '1',
@@ -154,5 +173,11 @@ $_['ocn_seo_settings'] = [
 	'other_seo_sitemap_limit'  => '10000',
 	'other_seo_sitemap_cache'  => '24',
 	'other_seo_robots_status'  => '1',
-	'other_seo_robots'         => ''
+	'other_seo_robots'         => '',
+	'other_seo_canonical'      => '1',
+	'other_seo_pagination'     => '1',
+	'other_seo_noindex'        => '1',
+	'other_seo_noindex_routes' => 'product/search, product/compare, account/*, checkout/*, affiliate/*, information/gdpr*',
+	'other_seo_noindex_params' => 'sort, order, limit, filter*, search, tag',
+	'other_seo_og'             => '1'
 ];

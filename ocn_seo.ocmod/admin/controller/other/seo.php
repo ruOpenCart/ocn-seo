@@ -76,6 +76,13 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$data['other_seo_sitemap_cache'] = (int)$this->config->get('other_seo_sitemap_cache');
 		$data['other_seo_robots_status'] = $this->config->get('other_seo_robots_status');
 
+		$data['other_seo_canonical'] = $this->config->get('other_seo_canonical');
+		$data['other_seo_pagination'] = $this->config->get('other_seo_pagination');
+		$data['other_seo_noindex'] = $this->config->get('other_seo_noindex');
+		$data['other_seo_noindex_routes'] = (string)$this->config->get('other_seo_noindex_routes');
+		$data['other_seo_noindex_params'] = (string)$this->config->get('other_seo_noindex_params');
+		$data['other_seo_og'] = $this->config->get('other_seo_og');
+
 		$robots = (string)$this->config->get('other_seo_robots');
 
 		$data['other_seo_robots'] = trim($robots) !== '' ? $robots : $config['ocn_seo_robots_default'];
@@ -148,7 +155,13 @@ class Seo extends \Opencart\System\Engine\Controller {
 				'other_seo_sitemap_limit'  => (string)min(50000, max(100, (int)($this->request->post['other_seo_sitemap_limit'] ?? 10000))),
 				'other_seo_sitemap_cache'  => (string)max(0, (int)($this->request->post['other_seo_sitemap_cache'] ?? 24)),
 				'other_seo_robots_status'  => !empty($this->request->post['other_seo_robots_status']) ? '1' : '0',
-				'other_seo_robots'         => $robots
+				'other_seo_robots'         => $robots,
+				'other_seo_canonical'      => !empty($this->request->post['other_seo_canonical']) ? '1' : '0',
+				'other_seo_pagination'     => !empty($this->request->post['other_seo_pagination']) ? '1' : '0',
+				'other_seo_noindex'        => !empty($this->request->post['other_seo_noindex']) ? '1' : '0',
+				'other_seo_noindex_routes' => $this->getList('other_seo_noindex_routes'),
+				'other_seo_noindex_params' => $this->getList('other_seo_noindex_params'),
+				'other_seo_og'             => !empty($this->request->post['other_seo_og']) ? '1' : '0'
 			]);
 
 			$this->clearSitemap();
@@ -386,6 +399,21 @@ class Seo extends \Opencart\System\Engine\Controller {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Routes or parameters typed with commas, spaces or on lines, kept comma separated.
+	 *
+	 * @param string $key post field
+	 *
+	 * @return string
+	 */
+	private function getList(string $key): string {
+		$items = preg_split('/[\s,]+/', html_entity_decode((string)($this->request->post[$key] ?? ''), ENT_QUOTES, 'UTF-8')) ?: [];
+
+		$items = array_filter($items, fn(string $item): bool => (bool)preg_match('/^[a-zA-Z0-9_\/.|-]+\*?$/', $item));
+
+		return implode(', ', array_unique($items));
 	}
 
 	/**
