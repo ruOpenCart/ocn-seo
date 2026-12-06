@@ -143,14 +143,22 @@ class Jsonld extends \Opencart\System\Engine\Controller {
 			];
 		}
 
-		if ($this->config->get('config_review_status') && (int)$product_info['reviews'] > 0) {
+		// The rating column of the product is refreshed by the admin, the reviews themselves are exact.
+		$review = $this->config->get('config_review_status') ? $this->db->query("SELECT AVG(`rating`) AS `rating`, COUNT(*) AS `total` FROM `" . DB_PREFIX . "review` WHERE `product_id` = '" . (int)$product_id . "' AND `status` = '1'")->row : [];
+
+		if (!empty($review['total']) && (float)$review['rating'] > 0) {
 			$item['aggregateRating'] = [
 				'@type'       => 'AggregateRating',
-				'ratingValue' => round((float)$product_info['rating'], 1),
-				'reviewCount' => (int)$product_info['reviews'],
+				'ratingValue' => round((float)$review['rating'], 1),
+				'reviewCount' => (int)$review['total'],
 				'bestRating'  => 5,
 				'worstRating' => 1
 			];
+		}
+
+		// Search engines take a Product only with an offer or a rating.
+		if (!isset($item['offers']) && !isset($item['aggregateRating'])) {
+			return [];
 		}
 
 		return $item;
@@ -198,11 +206,18 @@ class Jsonld extends \Opencart\System\Engine\Controller {
 				continue;
 			}
 
+			$href = str_replace('&amp;', '&', (string)$breadcrumb['href']);
+
+			// The home page is linked as /ru-ru?route=common/home: the same address as its canonical.
+			if (preg_match('/[?&]route=common\/home(&|$)/', $href)) {
+				$href = $this->getHomeUrl();
+			}
+
 			$elements[] = [
 				'@type'    => 'ListItem',
 				'position' => count($elements) + 1,
 				'name'     => $name,
-				'item'     => str_replace('&amp;', '&', (string)$breadcrumb['href'])
+				'item'     => $href
 			];
 		}
 
@@ -238,6 +253,23 @@ class Jsonld extends \Opencart\System\Engine\Controller {
 		}
 
 		return $item;
+	}
+
+	/**
+	 * Home page: the store root for the default language, the language address for the others.
+	 *
+	 * @return string
+	 */
+	private function getHomeUrl(): string {
+		$code = (string)$this->config->get('config_language');
+
+		if ($code == $this->config->get('config_language_catalog')) {
+			return (string)$this->config->get('config_url');
+		}
+
+		$url = (string)preg_replace('/([?&])route=common\/home(&|$)/', '$1', $this->link('common/home', 'language=' . $code));
+
+		return rtrim(str_replace('?&', '?', $url), '?&');
 	}
 
 	/**
