@@ -144,7 +144,7 @@ class Sitemap extends \Opencart\System\Engine\Controller {
 					$args = 'language=' . $language['code'] . ($info['param'] ? '&' . $info['param'] . '=' . $item['value'] : '');
 
 					$body .= '  <url>' . "\n";
-					$body .= '    <loc>' . $this->escape(str_replace('&amp;', '&', $this->url->link($info['route'], $args))) . '</loc>' . "\n";
+					$body .= '    <loc>' . $this->escape($type == 'home' ? $this->getHomeUrl($language['code']) : str_replace('&amp;', '&', $this->url->link($info['route'], $args))) . '</loc>' . "\n";
 
 					if ($lastmod) {
 						$body .= '    <lastmod>' . $lastmod . '</lastmod>' . "\n";
@@ -197,6 +197,26 @@ class Sitemap extends \Opencart\System\Engine\Controller {
 		}
 
 		return $this->config->get('config_url') . 'index.php?route=extension/ocn_seo/other/sitemap&type=' . $type . '&page=' . $page;
+	}
+
+	/**
+	 * Home page: the store root for the default language. The storefront links it as
+	 * /ru-ru?route=common/home, the sitemap leaves the route out: /en-gb opens the home page too.
+	 *
+	 * @param string $code language code
+	 *
+	 * @return string
+	 */
+	private function getHomeUrl(string $code): string {
+		if ($code == $this->config->get('config_language_catalog')) {
+			return (string)$this->config->get('config_url');
+		}
+
+		$url = str_replace('&amp;', '&', $this->url->link('common/home', 'language=' . $code));
+
+		$url = (string)preg_replace('/([?&])route=common\/home(&|$)/', '$1', $url);
+
+		return rtrim(str_replace('?&', '?', $url), '?&');
 	}
 
 	/**
