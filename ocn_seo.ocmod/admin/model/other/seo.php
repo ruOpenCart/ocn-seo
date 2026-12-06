@@ -69,7 +69,7 @@ class Seo extends \Opencart\System\Engine\Model {
 	 * @return int
 	 */
 	public function getTotalMissing(array $entity): int {
-		$query = $this->db->query("SELECT COUNT(*) AS `total` FROM " . $this->getItemsSql($entity) . " CROSS JOIN `" . DB_PREFIX . "language` `l` LEFT JOIN `" . DB_PREFIX . "seo_url` `u` ON (`u`.`key` = '" . $this->db->escape($entity['key']) . "' AND `u`.`value` = `i`.`value` AND `u`.`store_id` = `s`.`store_id` AND `u`.`language_id` = `l`.`language_id`) WHERE `u`.`seo_url_id` IS NULL");
+		$query = $this->db->query("SELECT COUNT(*) AS `total` FROM " . $this->getItemsSql($entity) . " CROSS JOIN `" . DB_PREFIX . "language` `l` LEFT JOIN `" . DB_PREFIX . "seo_url` `u` ON (`u`.`key` = '" . $this->db->escape($entity['key']) . "' AND `u`.`value` = BINARY `i`.`value` AND `u`.`store_id` = `s`.`store_id` AND `u`.`language_id` = `l`.`language_id`) WHERE `u`.`seo_url_id` IS NULL");
 
 		return (int)$query->row['total'];
 	}
