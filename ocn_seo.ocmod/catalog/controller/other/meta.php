@@ -338,9 +338,12 @@ class Meta extends \Opencart\System\Engine\Controller {
 
 		$language_info = $this->model_localisation_language->getLanguage((int)$this->config->get('config_language_id'));
 
-		foreach (explode(',', (string)($language_info['locale'] ?? '')) as $locale) {
-			if (preg_match('/^([a-z]{2})_([A-Z]{2})/', trim($locale), $match)) {
-				return $match[1] . '_' . $match[2];
+		// The locale is ru-ru,ru in OpenCart data, ru_RU.UTF-8 on some stores; the code is ru-ru.
+		$candidates = array_merge(explode(',', (string)($language_info['locale'] ?? '')), [(string)$this->config->get('config_language')]);
+
+		foreach ($candidates as $locale) {
+			if (preg_match('/^([a-z]{2})[-_]([a-z]{2})\b/i', trim($locale), $match)) {
+				return strtolower($match[1]) . '_' . strtoupper($match[2]);
 			}
 		}
 
