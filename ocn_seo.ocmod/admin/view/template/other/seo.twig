@@ -1,0 +1,140 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header">
+    <div class="container-fluid">
+      <div class="float-end">
+        <button type="submit" form="form-seo" data-bs-toggle="tooltip" title="{{ button_save }}" class="btn btn-primary"><i class="fa-solid fa-save"></i></button>
+        <a href="{{ back }}" data-bs-toggle="tooltip" title="{{ button_back }}" class="btn btn-light"><i class="fa-solid fa-reply"></i></a></div>
+      <h1>{{ heading_title }}</h1>
+      <ol class="breadcrumb">
+        {% for breadcrumb in breadcrumbs %}
+          <li class="breadcrumb-item"><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>
+        {% endfor %}
+      </ol>
+    </div>
+  </div>
+  <div class="container-fluid">
+    {% if not seo_url %}
+      <div class="alert alert-warning"><i class="fa-solid fa-circle-exclamation"></i> {{ text_seo_url_off|format(setting) }}</div>
+    {% endif %}
+    <div class="card">
+      <div class="card-header"><i class="fa-solid fa-pencil"></i> {{ text_edit }}</div>
+      <div class="card-body">
+        <ul class="nav nav-tabs">
+          <li class="nav-item"><a href="#tab-general" data-bs-toggle="tab" class="nav-link active">{{ text_general }}</a></li>
+          <li class="nav-item"><a href="#tab-generate" data-bs-toggle="tab" class="nav-link">{{ text_generate }}</a></li>
+        </ul>
+        <div class="tab-content">
+          <div id="tab-general" class="tab-pane active">
+            <form id="form-seo" action="{{ save }}" method="post" data-oc-toggle="ajax">
+              <div class="row mb-3">
+                <label for="input-status" class="col-sm-2 col-form-label">{{ entry_status }}</label>
+                <div class="col-sm-10">
+                  <div class="form-check form-switch form-switch-lg">
+                    <input type="hidden" name="other_seo_status" value="0"/>
+                    <input type="checkbox" name="other_seo_status" value="1" id="input-status" class="form-check-input"{% if other_seo_status %} checked{% endif %}/>
+                  </div>
+                </div>
+              </div>
+              <div class="row mb-3">
+                <label for="input-autofill" class="col-sm-2 col-form-label">{{ entry_autofill }}</label>
+                <div class="col-sm-10">
+                  <div class="form-check form-switch form-switch-lg">
+                    <input type="hidden" name="other_seo_autofill" value="0"/>
+                    <input type="checkbox" name="other_seo_autofill" value="1" id="input-autofill" class="form-check-input"{% if other_seo_autofill %} checked{% endif %}/>
+                  </div>
+                  <div class="form-text">{{ help_autofill }}</div>
+                </div>
+              </div>
+              <div class="row mb-3">
+                <label for="input-translit" class="col-sm-2 col-form-label">{{ entry_translit }}</label>
+                <div class="col-sm-10">
+                  <select name="other_seo_translit" id="input-translit" class="form-select">
+                    {% for scheme in schemes %}
+                      <option value="{{ scheme.value }}"{% if scheme.value == other_seo_translit %} selected{% endif %}>{{ scheme.text }}</option>
+                    {% endfor %}
+                  </select>
+                  <div class="form-text">{{ help_translit }}</div>
+                </div>
+              </div>
+            </form>
+          </div>
+          <div id="tab-generate" class="tab-pane">
+            <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> {{ text_generate_info }}</div>
+            <div id="missing-list">{{ missing_list }}</div>
+            <div class="text-end">
+              <button type="button" id="button-generate" class="btn btn-primary"><i class="fa-solid fa-wand-magic-sparkles"></i> {{ button_generate }}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="text/javascript"><!--
+$('#button-generate').on('click', function() {
+    var button = this;
+
+    var queue = [];
+
+    $('#missing-list [data-entity]').each(function() {
+        if (parseInt($(this).attr('data-missing')) > 0) {
+            queue.push('{{ generate }}'.replaceAll('&amp;', '&') + '&entity=' + $(this).attr('data-entity'));
+        }
+    });
+
+    $('#alert').prepend('<div class="alert alert-info alert-dismissible"><i class="fa-solid fa-circle-info"></i> {{ text_generate_start }} <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>');
+
+    $(button).button('loading');
+
+    var finish = function() {
+        $('#missing-list').load('{{ missing }}'.replaceAll('&amp;', '&'));
+
+        $(button).button('reset');
+    };
+
+    var next = function(url) {
+        if (!url) {
+            url = queue.shift();
+        }
+
+        if (!url) {
+            finish();
+
+            return;
+        }
+
+        $.ajax({
+            url: url,
+            dataType: 'json',
+            success: function(json) {
+                if (json['error']) {
+                    $('#alert').prepend('<div class="alert alert-danger alert-dismissible"><i class="fa-solid fa-circle-exclamation"></i> ' + json['error'] + ' <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>');
+
+                    finish();
+
+                    return;
+                }
+
+                if (json['success']) {
+                    $('#alert').prepend('<div class="alert alert-success alert-dismissible"><i class="fa-solid fa-circle-check"></i> ' + json['success'] + ' <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>');
+                }
+
+                if (json['text']) {
+                    $('#generate-progress').text(json['text']);
+                }
+
+                next(json['next']);
+            },
+            error: function(xhr, ajaxOptions, thrownError) {
+                console.log(thrownError + "\r\n" + xhr.statusText + "\r\n" + xhr.responseText);
+
+                finish();
+            }
+        });
+    };
+
+    next();
+});
+//--></script>
+{{ footer }}

@@ -1,0 +1,84 @@
+<?php
+// Entities, events and default settings of the ocn_seo extension.
+// Read by admin/controller/other/seo.php and by ocn/re/build.php,
+// which writes the same rows into the install SQL of the Russian Edition.
+
+// Items with an SEO URL.
+// route: admin form controller, its save action gets the empty keywords filled,
+// key: seo_url key (path is the category path, its keyword includes the parent keyword),
+// table: main table, description: table with the name, name: name column,
+// store: table of the stores the item is in.
+// The form posts <code>_description[language_id][name] (manufacturer: name) and
+// <code>_seo_url[store_id][language_id].
+$_['ocn_seo_entities'] = [
+	'product'      => [
+		'route'       => 'catalog/product',
+		'key'         => 'product_id',
+		'table'       => 'product',
+		'description' => 'product_description',
+		'name'        => 'name',
+		'store'       => 'product_to_store'
+	],
+	'category'     => [
+		'route'       => 'catalog/category',
+		'key'         => 'path',
+		'table'       => 'category',
+		'description' => 'category_description',
+		'name'        => 'name',
+		'store'       => 'category_to_store'
+	],
+	'manufacturer' => [
+		'route'       => 'catalog/manufacturer',
+		'key'         => 'manufacturer_id',
+		'table'       => 'manufacturer',
+		'description' => '',
+		'name'        => 'name',
+		'store'       => 'manufacturer_to_store'
+	],
+	'information'  => [
+		'route'       => 'catalog/information',
+		'key'         => 'information_id',
+		'table'       => 'information',
+		'description' => 'information_description',
+		'name'        => 'title',
+		'store'       => 'information_to_store'
+	],
+	'article'      => [
+		'route'       => 'cms/article',
+		'key'         => 'article_id',
+		'table'       => 'article',
+		'description' => 'article_description',
+		'name'        => 'name',
+		'store'       => 'article_to_store'
+	],
+	'topic'        => [
+		'route'       => 'cms/topic',
+		'key'         => 'topic_id',
+		'table'       => 'topic',
+		'description' => 'topic_description',
+		'name'        => 'name',
+		'store'       => 'topic_to_store'
+	]
+];
+
+$_['ocn_seo_events'] = [];
+
+foreach ($_['ocn_seo_entities'] as $code => $entity) {
+	$_['ocn_seo_events'][] = [
+		'code'        => 'ocn_seo_fill_' . $code,
+		'description' => 'Fills the empty SEO URL keywords of the ' . $code . ' form from the name before it is saved.',
+		'trigger'     => 'admin/controller/' . $entity['route'] . '.save/before',
+		'action'      => 'extension/ocn_seo/other/seo.fill',
+		'status'      => 1,
+		'sort_order'  => 0
+	];
+}
+
+unset($code, $entity);
+
+// translit: simple (shch, kh, ts) or gost (GOST 7.79-2000 B: shh, x, cz).
+$_['ocn_seo_settings'] = [
+	'other_seo_status'   => '1',
+	'other_seo_autofill' => '1',
+	'other_seo_translit' => 'simple'
+];

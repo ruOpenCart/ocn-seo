@@ -1,0 +1,19 @@
+<div class="table-responsive">
+  <table class="table table-bordered table-hover">
+    <thead>
+      <tr>
+        <td class="text-start">{{ column_entity }}</td>
+        <td class="text-end">{{ column_missing }}</td>
+      </tr>
+    </thead>
+    <tbody>
+      {% for entity in entities %}
+        <tr data-entity="{{ entity.code }}" data-missing="{{ entity.missing }}">
+          <td class="text-start">{{ entity.name }}</td>
+          <td class="text-end">{% if entity.missing %}<span class="badge bg-warning text-dark">{{ entity.missing }}</span>{% else %}<span class="badge bg-success">0</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div id="generate-progress" class="form-text mb-3"></div>
