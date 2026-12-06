@@ -1,6 +1,6 @@
 # ocn_seo
 
-Расширение «SEO» (Расширения → Расширения, тип «Другие») для OpenCart 4.1.0.4. SEO URL из названий (пустое поле заполняется транслитом при сохранении, пустые адреса готового каталога — одной кнопкой), XML-карта сайта, `robots.txt` по шаблону и мета-теги: canonical, номер страницы, noindex, Open Graph; микроразметка schema.org JSON-LD; SEO-поля: H1, «Закрыть от индексации», главная категория товара, описание производителя; маршрутизатор ЧПУ: адреса без служебных слов, адрес товара с главной категорией или производителем, 301 на адрес страницы. Всё работает на событиях, ядро и шаблоны не меняются.
+Расширение «SEO» (Расширения → Расширения, тип «Другие») для OpenCart 4.1.0.4. SEO URL из названий (пустое поле заполняется транслитом при сохранении, пустые адреса готового каталога — одной кнопкой), XML-карта сайта, `robots.txt` по шаблону и мета-теги: canonical, номер страницы, noindex, Open Graph; микроразметка schema.org JSON-LD; SEO-поля: H1, «Закрыть от индексации», главная категория товара, описание производителя; маршрутизатор ЧПУ: адреса без служебных слов, адрес товара с главной категорией или производителем, 301 на адрес страницы; таблица редиректов для переезда. Всё работает на событиях, ядро и шаблоны не меняются.
 
 ## Транслитерация
 
@@ -119,6 +119,25 @@ OpenCart 4.1 строит адреса со служебными словами 
 
 Маршрутизатор работает, только если в настройках магазина включены ЧПУ. Ссылки, `canonical`, карта сайта и `robots.txt` строятся классом URL, поэтому сразу получают новые адреса. SEO URL ищутся только своего магазина; ключевые слова маршрутов и языков читаются одним запросом на язык, остальные запоминаются на время запроса.
 
+## Таблица редиректов
+
+Старый адрес → новый, для переезда с другой CMS или после смены адресов. Вкладка «Редиректы»: включение, форма добавления и правки, таблица с фильтром по части адреса, числом переходов и датой последнего, удаление отмеченных, импорт строк и выгрузка в CSV.
+
+Хранится в `oc_ocn_seo_redirect` (`redirect_id`, `from_url`, `to_url`, `code`, `status`, `hits`, `date_used`, `date_added`). Таблицу создаёт `system/library/redirect.php` при первом обращении; удаление расширения её не трогает.
+
+| Что | Как |
+|---|---|
+| Когда срабатывает | событие `ocn_seo_redirect` (`catalog/controller/error/not_found/before` → `extension/ocn_seo/other/redirect`): только если страницы по адресу нет, только GET и HEAD. Действующие страницы правилом не перекрыть. Работает и с маршрутизатором, и без него — при включённых ЧПУ |
+| Старый адрес | путь от корня магазина или полный URL: домен отбрасывается, путь хранится раскодированным (`/Каталог/Товар.php`), параметры — по алфавиту. Регистр букв и `/` в конце не важны |
+| Параметры | правило с параметрами (`?id=5`) срабатывает только на них, в любом порядке; правило без параметров — на путь с любыми, и они переносятся в новый адрес (utm, yclid) |
+| `*` в конце | все адреса, которые так начинаются; из нескольких — самое длинное начало. `*` в новом адресе заменяется остатком: `/shop/*` → `/*`, `/news/*` → `https://blog.example.com/*` |
+| Новый адрес | путь в магазине (`/iphone`, от корня магазина) или полный URL. Буквы не ASCII кодируются |
+| Код | 301 (по умолчанию) или 302 |
+| Импорт | строки `старый;новый;код`, разделитель `;`, табуляция или запятая, кавычки как в CSV. Строка заголовка `from;to…` пропускается. Существующий старый адрес получает новый, строки без адресов пропускаются с номерами в сообщении |
+| Экспорт | CSV с BOM для Excel: `from;to;code;status;hits;date_used` |
+
+Действия админки идут через `extension/ocn_seo/other/seo.redirect&action=list|save|delete|import|export`: права группы пользователей уже есть на этот маршрут, сам контроллер — `admin/controller/other/redirect.php`.
+
 ## SEO-поля
 
 | Поле | У кого | Где в админке | На витрине |
@@ -171,6 +190,7 @@ OpenCart 4.1 строит адреса со служебными словами 
 | `other_seo_fields` | SEO-поля в формах и на витрине |
 | `other_seo_product_breadcrumbs` | крошки товара по главной категории |
 | `other_seo_router`, `other_seo_url_*` | маршрутизатор ЧПУ, см. выше |
+| `other_seo_redirect` | таблица редиректов |
 
 Типы, части карты, шаблон robots.txt, события, запись `oc_startup` и настройки по умолчанию лежат в `system/config/seo.php`. Оттуда их берут расширение и сборка `ocn/re/build.php`, которая в русской сборке пишет те же строки в установочные SQL: расширение установлено и включено сразу.
 
@@ -182,12 +202,16 @@ ocn_seo.ocmod/
   system/config/seo.php
   system/library/translit.php
   system/library/fields.php
+  system/library/redirect.php
   admin/controller/other/seo.php
   admin/controller/other/fields.php
+  admin/controller/other/redirect.php
   admin/model/other/seo.php
+  admin/model/other/redirect.php
   admin/language/{ru-ru,en-gb}/other/seo.php
   admin/view/template/other/seo.twig
   admin/view/template/other/seo_missing.twig
+  admin/view/template/other/seo_redirect.twig
   admin/view/template/other/fields_{h1,noindex,category,manufacturer}.twig
   catalog/controller/other/seo.php
   catalog/controller/other/sitemap.php
@@ -195,6 +219,7 @@ ocn_seo.ocmod/
   catalog/controller/other/jsonld.php
   catalog/controller/other/meta.php
   catalog/controller/other/fields.php
+  catalog/controller/other/redirect.php
   catalog/controller/startup/router.php
   catalog/model/other/sitemap.php
   catalog/model/other/url.php
