@@ -29,6 +29,8 @@ $_['text_sitemap_info']    = 'XML sitemap for search engines: the home page, inf
 $_['text_cleared']         = 'Sitemap cache cleared, it is made anew on the next request.';
 $_['text_robots_file']     = 'There is a robots.txt file in the store root. The server gives it by itself and the template below is not used. Delete or rename the file to use the template.';
 $_['text_robots_seo_off']  = 'SEO URLs are off. /robots.txt comes from the template only if the server passes this address to index.php: the .htaccess rules on Apache, try_files on nginx. Otherwise the address does not open.';
+$_['text_main_category_auto'] = '— the deepest of the chosen —';
+$_['text_manufacturer_description'] = 'Manufacturer description';
 
 // Column
 $_['column_entity']        = 'Items';
@@ -50,6 +52,15 @@ $_['entry_sitemap_image']  = 'Product images';
 $_['entry_sitemap_limit']  = 'Addresses per part';
 $_['entry_sitemap_cache']  = 'Cache, hours';
 $_['entry_robots']         = 'Template';
+$_['entry_fields']         = 'SEO fields';
+$_['entry_product_breadcrumbs'] = 'Product breadcrumbs';
+$_['entry_h1']             = 'HTML tag H1';
+$_['entry_noindex_item']   = 'Close from indexing';
+$_['entry_main_category']  = 'Main category';
+$_['entry_description']    = 'Description';
+$_['entry_meta_title']     = 'Meta tag title';
+$_['entry_meta_description'] = 'Meta tag description';
+$_['entry_meta_keyword']   = 'Meta tag keywords';
 
 // Help
 $_['help_autofill']        = 'An empty SEO URL field in the form of a product, category, manufacturer, information page, article or blog topic is filled from the name when the form is saved. A filled field stays as it is.';
@@ -66,6 +77,12 @@ $_['help_sitemap_image']   = 'Main and additional product images in the sitemap 
 $_['help_sitemap_limit']   = 'From 100 to 50 000. Each product gives an address in each enabled language. Smaller parts are made faster on a slow hosting.';
 $_['help_sitemap_cache']   = 'Hours a ready part is given from the cache. 0 makes it on every request. Saving the settings clears the cache too.';
 $_['help_robots']          = 'Given at /robots.txt. {sitemap} is the sitemap address of the store, {host} its domain, {service} the Disallow lines for the SEO URLs of the cart, checkout, login, register, account, wishlist, compare and search in each language. Clean-param is for Yandex: addresses with utm, yclid and other tags count as one page.';
+$_['help_fields']          = 'In the forms of a product, category, manufacturer, information page, blog article and topic: H1 next to the meta title, «Close from indexing» on the SEO tab, the main category of a product on the Links tab, the description and meta tags of a manufacturer. On the storefront H1 replaces the name in the page heading, a closed page gets noindex and is left out of the sitemap. The fields are kept in tables of the extension and stay when it is uninstalled.';
+$_['help_product_breadcrumbs'] = 'A product opened not from a category (from the home page, search, a direct link) gets breadcrumbs by its main category or, if none is chosen, by the deepest of its categories.';
+$_['help_h1']              = 'Heading on the page. Empty is the name.';
+$_['help_noindex_item']    = 'Meta robots «noindex, follow» and the X-Robots-Tag header on the page, the address is left out of the sitemap.';
+$_['help_main_category']   = 'Breadcrumbs of the product opened not from a category follow it. The list is the categories of the product above.';
+$_['help_manufacturer_meta'] = 'Title and description of the manufacturer page. Empty is the manufacturer name.';
 
 // Button
 $_['button_generate']      = 'Fill empty';

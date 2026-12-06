@@ -60,6 +60,26 @@
                   <div class="form-text">{{ help_translit }}</div>
                 </div>
               </div>
+              <div class="row mb-3">
+                <label for="input-fields" class="col-sm-2 col-form-label">{{ entry_fields }}</label>
+                <div class="col-sm-10">
+                  <div class="form-check form-switch form-switch-lg">
+                    <input type="hidden" name="other_seo_fields" value="0"/>
+                    <input type="checkbox" name="other_seo_fields" value="1" id="input-fields" class="form-check-input"{% if other_seo_fields %} checked{% endif %}/>
+                  </div>
+                  <div class="form-text">{{ help_fields }}</div>
+                </div>
+              </div>
+              <div class="row mb-3">
+                <label for="input-product-breadcrumbs" class="col-sm-2 col-form-label">{{ entry_product_breadcrumbs }}</label>
+                <div class="col-sm-10">
+                  <div class="form-check form-switch form-switch-lg">
+                    <input type="hidden" name="other_seo_product_breadcrumbs" value="0"/>
+                    <input type="checkbox" name="other_seo_product_breadcrumbs" value="1" id="input-product-breadcrumbs" class="form-check-input"{% if other_seo_product_breadcrumbs %} checked{% endif %}/>
+                  </div>
+                  <div class="form-text">{{ help_product_breadcrumbs }}</div>
+                </div>
+              </div>
           </div>
           <div id="tab-generate" class="tab-pane">
             <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> {{ text_generate_info }}</div>

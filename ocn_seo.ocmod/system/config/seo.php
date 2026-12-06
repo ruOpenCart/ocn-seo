@@ -136,6 +136,79 @@ foreach ($_['ocn_seo_jsonld_views'] as $view) {
 
 unset($view);
 
+// SEO fields of the admin forms: H1, noindex, main category of a product, manufacturer description.
+foreach ($_['ocn_seo_entities'] as $code => $entity) {
+	$_['ocn_seo_events'][] = [
+		'code'        => 'ocn_seo_fields_form_' . $code,
+		'description' => 'SEO fields in the ' . $code . ' form.',
+		'trigger'     => 'admin/view/' . $entity['route'] . '_form/after',
+		'action'      => 'extension/ocn_seo/other/fields.form',
+		'status'      => 1,
+		'sort_order'  => 0
+	];
+
+	$_['ocn_seo_events'][] = [
+		'code'        => 'ocn_seo_fields_save_' . $code,
+		'description' => 'Saves the SEO fields of the ' . $code . ' form.',
+		'trigger'     => 'admin/controller/' . $entity['route'] . '.save/after',
+		'action'      => 'extension/ocn_seo/other/fields.save',
+		'status'      => 1,
+		'sort_order'  => 0
+	];
+
+	$_['ocn_seo_events'][] = [
+		'code'        => 'ocn_seo_fields_delete_' . $code,
+		'description' => 'Deletes the SEO fields of deleted ' . $code . ' items.',
+		'trigger'     => 'admin/controller/' . $entity['route'] . '.delete/after',
+		'action'      => 'extension/ocn_seo/other/fields.delete',
+		'status'      => 1,
+		'sort_order'  => 0
+	];
+}
+
+unset($code, $entity);
+
+$_['ocn_seo_events'][] = [
+	'code'        => 'ocn_seo_fields_editor',
+	'description' => 'Text editor for the manufacturer description.',
+	'trigger'     => 'admin/controller/catalog/manufacturer.form/before',
+	'action'      => 'extension/ocn_seo/other/fields.editor',
+	'status'      => 1,
+	'sort_order'  => 0
+];
+
+// Storefront pages of the items: their H1, the manufacturer description, product breadcrumbs.
+$_['ocn_seo_fields_views'] = [
+	'product/product'           => 'product',
+	'product/category'          => 'category',
+	'product/manufacturer_info' => 'manufacturer',
+	'information/information'   => 'information',
+	'cms/blog'                  => 'topic',
+	'cms/blog_info'             => 'article'
+];
+
+foreach ($_['ocn_seo_fields_views'] as $view => $type) {
+	$_['ocn_seo_events'][] = [
+		'code'        => 'ocn_seo_fields_' . str_replace('/', '_', $view),
+		'description' => 'H1 of the ' . $type . ' page' . ($type == 'manufacturer' ? ' and the manufacturer description.' : '.'),
+		'trigger'     => 'catalog/view/' . $view . '/after',
+		'action'      => 'extension/ocn_seo/other/fields.page',
+		'status'      => 1,
+		'sort_order'  => 0
+	];
+}
+
+unset($view, $type);
+
+$_['ocn_seo_events'][] = [
+	'code'        => 'ocn_seo_fields_breadcrumbs',
+	'description' => 'Breadcrumbs of a product opened without a category: by its main or deepest category.',
+	'trigger'     => 'catalog/view/product/product/before',
+	'action'      => 'extension/ocn_seo/other/fields.breadcrumbs',
+	'status'      => 1,
+	'sort_order'  => 0
+];
+
 // Parts of the sitemap: storefront route and its parameter, sitemap-<type>-<page>.xml.
 $_['ocn_seo_sitemap_types'] = [
 	'home'         => ['route' => 'common/home', 'param' => ''],
@@ -190,6 +263,7 @@ Sitemap: {sitemap}
 // sitemap_limit: addresses in one part of the sitemap, at most 50 000; sitemap_cache: hours, 0 is no cache.
 // robots: robots.txt template, empty is ocn_seo_robots_default.
 // noindex_routes, noindex_params: comma separated, * at the end matches the beginning.
+// fields: SEO fields in the admin forms and on the storefront; product_breadcrumbs: by the main category.
 $_['ocn_seo_settings'] = [
 	'other_seo_status'         => '1',
 	'other_seo_autofill'       => '1',
@@ -206,5 +280,7 @@ $_['ocn_seo_settings'] = [
 	'other_seo_noindex_routes' => 'product/search, product/compare, account/*, checkout/*, affiliate/*, information/gdpr*',
 	'other_seo_noindex_params' => 'sort, order, limit, filter*, search, tag',
 	'other_seo_og'             => '1',
-	'other_seo_jsonld'         => '1'
+	'other_seo_jsonld'         => '1',
+	'other_seo_fields'         => '1',
+	'other_seo_product_breadcrumbs' => '1'
 ];

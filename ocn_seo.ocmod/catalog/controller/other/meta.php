@@ -1,5 +1,9 @@
 <?php
 namespace Opencart\Catalog\Controller\Extension\OcnSeo\Other;
+
+require_once DIR_EXTENSION . 'ocn_seo/system/library/fields.php';
+
+use Opencart\Extension\OcnSeo\System\Library\Fields;
 /**
  * Class Meta
  *
@@ -30,6 +34,29 @@ class Meta extends \Opencart\System\Engine\Controller {
 
 		$page_route = $this->getRoute();
 		$page = (int)($this->request->get['page'] ?? 1);
+
+		// SEO fields of the item the page shows: its noindex, the meta tags of a manufacturer.
+		$item_noindex = false;
+
+		if ($this->config->get('other_seo_fields')) {
+			[$type, $item_id] = Fields::getPage($page_route, $this->request->get);
+
+			if ($type && $item_id) {
+				$fields = new Fields($this->db, $this->cache);
+
+				$item_noindex = (bool)$fields->getItem($type, $item_id)['noindex'];
+
+				if ($type == 'manufacturer') {
+					$description = $fields->getDescription($type, $item_id, (int)$this->config->get('config_language_id'));
+
+					foreach (['meta_title' => 'title', 'meta_description' => 'description', 'meta_keyword' => 'keywords'] as $key => $field) {
+						if ($description[$key] !== '') {
+							$data[$field] = $description[$key];
+						}
+					}
+				}
+			}
+		}
 
 		// Second and further pages of a listing differ from the first one in title and description.
 		if ($this->config->get('other_seo_pagination') && $page > 1) {
@@ -69,7 +96,7 @@ class Meta extends \Opencart\System\Engine\Controller {
 			}
 		}
 
-		$data['ocn_seo_noindex'] = $this->config->get('other_seo_noindex') && $this->isNoindex($page_route);
+		$data['ocn_seo_noindex'] = $item_noindex || ($this->config->get('other_seo_noindex') && $this->isNoindex($page_route));
 
 		if ($data['ocn_seo_noindex']) {
 			$this->response->addHeader('X-Robots-Tag: noindex, follow');

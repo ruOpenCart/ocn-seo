@@ -1,5 +1,7 @@
 <?php
 namespace Opencart\Catalog\Model\Extension\OcnSeo\Other;
+
+require_once DIR_EXTENSION . 'ocn_seo/system/library/fields.php';
 /**
  * Class Sitemap
  *
@@ -26,7 +28,7 @@ class Sitemap extends \Opencart\System\Engine\Model {
 			return 0;
 		}
 
-		return (int)$this->db->query("SELECT COUNT(*) AS `total` FROM (" . $sql . ") `t`")->row['total'];
+		return (int)$this->db->query("SELECT COUNT(*) AS `total` FROM (" . $sql . ") `t`" . $this->getNoindexSql($type))->row['total'];
 	}
 
 	/**
@@ -49,7 +51,7 @@ class Sitemap extends \Opencart\System\Engine\Model {
 			return [];
 		}
 
-		return $this->db->query($sql . " ORDER BY `id` LIMIT " . (int)$start . "," . (int)$limit)->rows;
+		return $this->db->query("SELECT * FROM (" . $sql . ") `t`" . $this->getNoindexSql($type) . " ORDER BY `id` LIMIT " . (int)$start . "," . (int)$limit)->rows;
 	}
 
 	/**
@@ -101,5 +103,23 @@ class Sitemap extends \Opencart\System\Engine\Model {
 		}
 
 		return '';
+	}
+
+	/**
+	 * Condition on the items of getSql() that leaves out the ones closed from indexing.
+	 *
+	 * @param string $type
+	 *
+	 * @return string
+	 */
+	private function getNoindexSql(string $type): string {
+		if (!$this->config->get('other_seo_fields')) {
+			return '';
+		}
+
+		// The tables of the fields are made on first use.
+		new \Opencart\Extension\OcnSeo\System\Library\Fields($this->db, $this->cache);
+
+		return " WHERE `t`.`id` NOT IN (SELECT `item_id` FROM `" . DB_PREFIX . "ocn_seo_item` WHERE `type` = '" . $this->db->escape($type) . "' AND `noindex` = '1')";
 	}
 }
