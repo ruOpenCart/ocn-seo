@@ -31,6 +31,12 @@ $_['text_robots_file']     = 'There is a robots.txt file in the store root. The 
 $_['text_robots_seo_off']  = 'SEO URLs are off. /robots.txt comes from the template only if the server passes this address to index.php: the .htaccess rules on Apache, try_files on nginx. Otherwise the address does not open.';
 $_['text_main_category_auto'] = '— the deepest of the chosen —';
 $_['text_manufacturer_description'] = 'Manufacturer description';
+$_['text_url']             = 'SEO URLs';
+$_['text_url_info']        = 'Storefront addresses without service words: a category is /desktops/mac, a product /iphone, an information page /about-us, a brand /apple. Service pages (cart, login, search) go by their SEO URLs, as in OpenCart. Old addresses like /en-gb/product/iphone and index.php?route=… still open and are redirected to the new ones. Works while SEO URLs are on in the store settings.';
+$_['text_url_product_short'] = 'Short: /iphone';
+$_['text_url_product_category'] = 'With the main category: /smartphone/iphone';
+$_['text_url_product_manufacturer'] = 'With the manufacturer: /apple/iphone';
+$_['text_url_suffix_none'] = 'No ending';
 
 // Column
 $_['column_entity']        = 'Items';
@@ -61,6 +67,12 @@ $_['entry_description']    = 'Description';
 $_['entry_meta_title']     = 'Meta Tag Title';
 $_['entry_meta_description'] = 'Meta Tag Description';
 $_['entry_meta_keyword']   = 'Meta Tag Keywords';
+$_['entry_router']         = 'SEO URL router';
+$_['entry_url_product']    = 'Product address';
+$_['entry_url_language']   = 'Default language without a prefix';
+$_['entry_url_suffix']     = 'Address ending';
+$_['entry_url_slash']      = 'Slash at the end';
+$_['entry_url_redirect']   = '301 to the main address';
 
 // Help
 $_['help_autofill']        = 'An empty SEO URL field in the form of a product, category, manufacturer, information page, article or blog topic is filled from the name when the form is saved. A filled field stays as it is.';
@@ -83,6 +95,12 @@ $_['help_h1']              = 'Heading on the page. Empty is the name.';
 $_['help_noindex_item']    = 'Meta robots «noindex, follow» and the X-Robots-Tag header on the page, the address is left out of the sitemap.';
 $_['help_main_category']   = 'Breadcrumbs of the product opened not from a category follow it. The list is the categories of the product above.';
 $_['help_manufacturer_meta'] = 'Title and description of the manufacturer page. Empty is the manufacturer name.';
+$_['help_router']          = 'Turn it off to get the OpenCart addresses back: /en-gb/product/iphone, /en-gb/catalog/smartphone.';
+$_['help_url_product']     = 'The main category is chosen in the product form on the Links tab, without it the deepest of the product categories is taken. A product has one address: links from different categories lead to it.';
+$_['help_url_language']    = 'The default language of the store opens without /en-gb at the beginning of the address, the other languages with their prefix: /ru-ru/desktops.';
+$_['help_url_suffix']      = 'Added to the addresses of products, information pages and blog articles.';
+$_['help_url_slash']       = '/ at the end of the other addresses: categories, manufacturers, blog topics, service pages.';
+$_['help_url_redirect']    = 'A page opened by another address (index.php?route=…, an old address, other letter case, a path of another category, page=1) is redirected to its own address with 301. Only GET requests that are not AJAX; the address parameters (utm, yclid and others) stay.';
 
 // Button
 $_['button_generate']      = 'Fill empty';

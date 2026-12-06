@@ -22,6 +22,7 @@
       <div class="card-body">
         <ul class="nav nav-tabs">
           <li class="nav-item"><a href="#tab-general" data-bs-toggle="tab" class="nav-link active">{{ text_general }}</a></li>
+          <li class="nav-item"><a href="#tab-url" data-bs-toggle="tab" class="nav-link">{{ text_url }}</a></li>
           <li class="nav-item"><a href="#tab-generate" data-bs-toggle="tab" class="nav-link">{{ text_generate }}</a></li>
           <li class="nav-item"><a href="#tab-meta" data-bs-toggle="tab" class="nav-link">{{ text_meta }}</a></li>
           <li class="nav-item"><a href="#tab-sitemap" data-bs-toggle="tab" class="nav-link">{{ text_sitemap }}</a></li>
@@ -80,6 +81,70 @@
                   <div class="form-text">{{ help_product_breadcrumbs }}</div>
                 </div>
               </div>
+          </div>
+          <div id="tab-url" class="tab-pane">
+            <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> {{ text_url_info }}</div>
+            <div class="row mb-3">
+              <label for="input-router" class="col-sm-2 col-form-label">{{ entry_router }}</label>
+              <div class="col-sm-10">
+                <div class="form-check form-switch form-switch-lg">
+                  <input type="hidden" name="other_seo_router" value="0"/>
+                  <input type="checkbox" name="other_seo_router" value="1" id="input-router" class="form-check-input"{% if other_seo_router %} checked{% endif %}/>
+                </div>
+                <div class="form-text">{{ help_router }}</div>
+              </div>
+            </div>
+            <div class="row mb-3">
+              <label for="input-url-product" class="col-sm-2 col-form-label">{{ entry_url_product }}</label>
+              <div class="col-sm-10">
+                <select name="other_seo_url_product" id="input-url-product" class="form-select">
+                  {% for mode in url_products %}
+                    <option value="{{ mode.value }}"{% if mode.value == other_seo_url_product %} selected{% endif %}>{{ mode.text }}</option>
+                  {% endfor %}
+                </select>
+                <div class="form-text">{{ help_url_product }}</div>
+              </div>
+            </div>
+            <div class="row mb-3">
+              <label for="input-url-language" class="col-sm-2 col-form-label">{{ entry_url_language }}</label>
+              <div class="col-sm-10">
+                <div class="form-check form-switch form-switch-lg">
+                  <input type="hidden" name="other_seo_url_language" value="0"/>
+                  <input type="checkbox" name="other_seo_url_language" value="1" id="input-url-language" class="form-check-input"{% if other_seo_url_language %} checked{% endif %}/>
+                </div>
+                <div class="form-text">{{ help_url_language }}</div>
+              </div>
+            </div>
+            <div class="row mb-3">
+              <label for="input-url-suffix" class="col-sm-2 col-form-label">{{ entry_url_suffix }}</label>
+              <div class="col-sm-10">
+                <select name="other_seo_url_suffix" id="input-url-suffix" class="form-select">
+                  <option value="">{{ text_url_suffix_none }}</option>
+                  <option value=".html"{% if other_seo_url_suffix == '.html' %} selected{% endif %}>.html</option>
+                </select>
+                <div class="form-text">{{ help_url_suffix }}</div>
+              </div>
+            </div>
+            <div class="row mb-3">
+              <label for="input-url-slash" class="col-sm-2 col-form-label">{{ entry_url_slash }}</label>
+              <div class="col-sm-10">
+                <div class="form-check form-switch form-switch-lg">
+                  <input type="hidden" name="other_seo_url_slash" value="0"/>
+                  <input type="checkbox" name="other_seo_url_slash" value="1" id="input-url-slash" class="form-check-input"{% if other_seo_url_slash %} checked{% endif %}/>
+                </div>
+                <div class="form-text">{{ help_url_slash }}</div>
+              </div>
+            </div>
+            <div class="row mb-3">
+              <label for="input-url-redirect" class="col-sm-2 col-form-label">{{ entry_url_redirect }}</label>
+              <div class="col-sm-10">
+                <div class="form-check form-switch form-switch-lg">
+                  <input type="hidden" name="other_seo_url_redirect" value="0"/>
+                  <input type="checkbox" name="other_seo_url_redirect" value="1" id="input-url-redirect" class="form-check-input"{% if other_seo_url_redirect %} checked{% endif %}/>
+                </div>
+                <div class="form-text">{{ help_url_redirect }}</div>
+              </div>
+            </div>
           </div>
           <div id="tab-generate" class="tab-pane">
             <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> {{ text_generate_info }}</div>

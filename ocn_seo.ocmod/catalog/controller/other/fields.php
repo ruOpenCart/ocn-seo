@@ -86,7 +86,7 @@ class Fields extends \Opencart\System\Engine\Controller {
 			return;
 		}
 
-		$category_id = $this->getCategoryId($product_id);
+		$category_id = (new Store($this->db, $this->cache))->getMainCategoryId($product_id, (int)$this->config->get('config_store_id'));
 
 		if (!$category_id) {
 			return;
@@ -116,30 +116,6 @@ class Fields extends \Opencart\System\Engine\Controller {
 		}
 
 		array_splice($data['breadcrumbs'], 1, 0, $crumbs);
-	}
-
-	/**
-	 * The main category of a product if it is one of its categories shown in this store,
-	 * otherwise the deepest of them.
-	 *
-	 * @param int $product_id
-	 *
-	 * @return int
-	 */
-	private function getCategoryId(int $product_id): int {
-		$query = $this->db->query("SELECT `p2c`.`category_id`, MAX(`cp`.`level`) AS `level` FROM `" . DB_PREFIX . "product_to_category` `p2c` INNER JOIN `" . DB_PREFIX . "category` `c` ON (`c`.`category_id` = `p2c`.`category_id`) INNER JOIN `" . DB_PREFIX . "category_to_store` `c2s` ON (`c2s`.`category_id` = `p2c`.`category_id`) INNER JOIN `" . DB_PREFIX . "category_path` `cp` ON (`cp`.`category_id` = `p2c`.`category_id`) WHERE `p2c`.`product_id` = '" . (int)$product_id . "' AND `c`.`status` = '1' AND `c2s`.`store_id` = '" . (int)$this->config->get('config_store_id') . "' GROUP BY `p2c`.`category_id` ORDER BY `level` DESC, `p2c`.`category_id`");
-
-		if (!$query->num_rows) {
-			return 0;
-		}
-
-		$main_category_id = (new Store($this->db, $this->cache))->getItem('product', $product_id)['main_category_id'];
-
-		if ($main_category_id && in_array($main_category_id, array_map('intval', array_column($query->rows, 'category_id')), true)) {
-			return $main_category_id;
-		}
-
-		return (int)$query->row['category_id'];
 	}
 
 	/**

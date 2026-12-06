@@ -209,6 +209,17 @@ $_['ocn_seo_events'][] = [
 	'sort_order'  => 0
 ];
 
+// SEO URL router: from the startup table of OpenCart, after the core has read the address.
+$_['ocn_seo_startups'] = [
+	[
+		'code'        => 'ocn_seo_router',
+		'description' => 'SEO URL router: item addresses without service words, product address modes, 301 to the address of the page.',
+		'action'      => 'catalog/extension/ocn_seo/startup/router',
+		'status'      => 1,
+		'sort_order'  => 0
+	]
+];
+
 // Parts of the sitemap: storefront route and its parameter, sitemap-<type>-<page>.xml.
 $_['ocn_seo_sitemap_types'] = [
 	'home'         => ['route' => 'common/home', 'param' => ''],
@@ -264,6 +275,8 @@ Sitemap: {sitemap}
 // robots: robots.txt template, empty is ocn_seo_robots_default.
 // noindex_routes, noindex_params: comma separated, * at the end matches the beginning.
 // fields: SEO fields in the admin forms and on the storefront; product_breadcrumbs: by the main category.
+// router: the SEO URL router; url_product: short, category or manufacturer; url_language: the default
+// language without a prefix; url_suffix: '' or .html; url_slash: / at the end; url_redirect: 301.
 $_['ocn_seo_settings'] = [
 	'other_seo_status'         => '1',
 	'other_seo_autofill'       => '1',
@@ -282,5 +295,11 @@ $_['ocn_seo_settings'] = [
 	'other_seo_og'             => '1',
 	'other_seo_jsonld'         => '1',
 	'other_seo_fields'         => '1',
-	'other_seo_product_breadcrumbs' => '1'
+	'other_seo_product_breadcrumbs' => '1',
+	'other_seo_router'         => '1',
+	'other_seo_url_product'    => 'short',
+	'other_seo_url_language'   => '1',
+	'other_seo_url_suffix'     => '',
+	'other_seo_url_slash'      => '0',
+	'other_seo_url_redirect'   => '1'
 ];

@@ -85,6 +85,18 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$data['other_seo_jsonld'] = $this->config->get('other_seo_jsonld');
 		$data['other_seo_fields'] = $this->config->get('other_seo_fields');
 		$data['other_seo_product_breadcrumbs'] = $this->config->get('other_seo_product_breadcrumbs');
+		$data['other_seo_router'] = $this->config->get('other_seo_router');
+		$data['other_seo_url_product'] = (string)$this->config->get('other_seo_url_product');
+		$data['other_seo_url_language'] = $this->config->get('other_seo_url_language');
+		$data['other_seo_url_suffix'] = (string)$this->config->get('other_seo_url_suffix');
+		$data['other_seo_url_slash'] = $this->config->get('other_seo_url_slash');
+		$data['other_seo_url_redirect'] = $this->config->get('other_seo_url_redirect');
+
+		$data['url_products'] = [];
+
+		foreach (['short', 'category', 'manufacturer'] as $mode) {
+			$data['url_products'][] = ['value' => $mode, 'text' => $this->language->get('text_url_product_' . $mode)];
+		}
 
 		$robots = (string)$this->config->get('other_seo_robots');
 
@@ -167,7 +179,13 @@ class Seo extends \Opencart\System\Engine\Controller {
 				'other_seo_og'             => !empty($this->request->post['other_seo_og']) ? '1' : '0',
 				'other_seo_jsonld'         => !empty($this->request->post['other_seo_jsonld']) ? '1' : '0',
 				'other_seo_fields'         => !empty($this->request->post['other_seo_fields']) ? '1' : '0',
-				'other_seo_product_breadcrumbs' => !empty($this->request->post['other_seo_product_breadcrumbs']) ? '1' : '0'
+				'other_seo_product_breadcrumbs' => !empty($this->request->post['other_seo_product_breadcrumbs']) ? '1' : '0',
+				'other_seo_router'         => !empty($this->request->post['other_seo_router']) ? '1' : '0',
+				'other_seo_url_product'    => in_array($this->request->post['other_seo_url_product'] ?? '', ['short', 'category', 'manufacturer'], true) ? $this->request->post['other_seo_url_product'] : 'short',
+				'other_seo_url_language'   => !empty($this->request->post['other_seo_url_language']) ? '1' : '0',
+				'other_seo_url_suffix'     => ($this->request->post['other_seo_url_suffix'] ?? '') == '.html' ? '.html' : '',
+				'other_seo_url_slash'      => !empty($this->request->post['other_seo_url_slash']) ? '1' : '0',
+				'other_seo_url_redirect'   => !empty($this->request->post['other_seo_url_redirect']) ? '1' : '0'
 			]);
 
 			$this->clearSitemap();
@@ -305,6 +323,13 @@ class Seo extends \Opencart\System\Engine\Controller {
 			$this->model_setting_event->addEvent($event);
 		}
 
+		$this->load->model('setting/startup');
+
+		foreach ($config['ocn_seo_startups'] as $startup) {
+			$this->model_setting_startup->deleteStartupByCode($startup['code']);
+			$this->model_setting_startup->addStartup($startup);
+		}
+
 		$this->load->model('setting/setting');
 
 		$this->model_setting_setting->editSetting('other_seo', $config['ocn_seo_settings']);
@@ -322,8 +347,16 @@ class Seo extends \Opencart\System\Engine\Controller {
 
 		$this->load->model('setting/event');
 
-		foreach ($this->getPackageConfig()['ocn_seo_events'] as $event) {
+		$config = $this->getPackageConfig();
+
+		foreach ($config['ocn_seo_events'] as $event) {
 			$this->model_setting_event->deleteEventByCode($event['code']);
+		}
+
+		$this->load->model('setting/startup');
+
+		foreach ($config['ocn_seo_startups'] as $startup) {
+			$this->model_setting_startup->deleteStartupByCode($startup['code']);
 		}
 
 		$this->clearSitemap();
