@@ -1,6 +1,6 @@
 # ocn_seo
 
-Расширение «SEO» (Расширения → Расширения, тип «Другие») для OpenCart 4.1.0.4. SEO URL из названий (пустое поле заполняется транслитом при сохранении, пустые адреса готового каталога — одной кнопкой), XML-карта сайта, `robots.txt` по шаблону и мета-теги: canonical, номер страницы, noindex, Open Graph; микроразметка schema.org JSON-LD. Всё работает на событиях, ядро и шаблоны не меняются.
+Расширение «SEO» (Расширения → Расширения, тип «Другие») для OpenCart 4.1.0.4. SEO URL из названий (пустое поле заполняется транслитом при сохранении, пустые адреса готового каталога — одной кнопкой), XML-карта сайта, `robots.txt` по шаблону и мета-теги: canonical, номер страницы, noindex, Open Graph; микроразметка schema.org JSON-LD; SEO-поля: H1, «Закрыть от индексации», главная категория товара, описание производителя. Всё работает на событиях, ядро и шаблоны не меняются.
 
 ## Транслитерация
 
@@ -39,7 +39,7 @@
 | `/sitemap.xml` | индекс: список частей |
 | `/sitemap-<тип>-<страница>.xml` | часть: `home`, `information`, `category`, `product`, `manufacturer`, `topic`, `article` |
 
-В карте только включённые записи магазина, с которого она запрошена (товары — с наступившей датой доступности), каждая на каждом включённом языке. Адрес строит класс URL витрины, поэтому он тот же, что в ссылках на страницах. Главная для языка по умолчанию — корень магазина, для остальных — адрес языка (`/en-gb`). У товаров и статей есть `lastmod`, у товаров — основная и дополнительные картинки (`image:image`, отключается). В части `other_seo_sitemap_limit` адресов (по умолчанию 10 000, не больше 50 000), он делится на число языков. База читается по 1000 записей.
+В карте только включённые записи магазина, с которого она запрошена (товары — с наступившей датой доступности), без закрытых от индексации полем «Закрыть от индексации», каждая на каждом включённом языке. Адрес строит класс URL витрины, поэтому он тот же, что в ссылках на страницах. Главная для языка по умолчанию — корень магазина, для остальных — адрес языка (`/en-gb`). У товаров и статей есть `lastmod`, у товаров — основная и дополнительные картинки (`image:image`, отключается). В части `other_seo_sitemap_limit` адресов (по умолчанию 10 000, не больше 50 000), он делится на число языков. База читается по 1000 записей.
 
 Готовые части лежат в `system/storage/cache/ocn_seo/sitemap.<магазин>.<тип>.<страница>.xml` и отдаются оттуда `other_seo_sitemap_cache` часов (0 — без кеша). Кнопка «Обновить сейчас», сохранение настроек и удаление расширения очищают кеш.
 
@@ -67,7 +67,8 @@
 |---|---|
 | canonical | OpenCart ставит его товарам, категориям, производителям, акциям и блогу. Расширение заменяет или добавляет: главная — корень магазина (для языка по умолчанию) или адрес языка; информационная страница; статья блога; категория — с полным путём, даже если открыта по части пути; раздел блога — с `topic_id`, и так же его prev и next, где OpenCart раздел теряет |
 | Номер страницы | со второй страницы любого списка к title и description добавляется «— страница N» (`text_page` в `catalog/language/*/other/seo.php`) |
-| noindex | `<meta name="robots" content="noindex, follow"/>` и заголовок `X-Robots-Tag: noindex, follow`, если маршрут страницы или параметр в адресе есть в списках настроек. `*` в конце — совпадение по началу |
+| noindex | `<meta name="robots" content="noindex, follow"/>` и заголовок `X-Robots-Tag: noindex, follow`, если маршрут страницы или параметр в адресе есть в списках настроек (`*` в конце — совпадение по началу) или у записи страницы отмечено «Закрыть от индексации» |
+| Производитель | мета-теги title, description и keywords из описания производителя, если заполнены |
 | Open Graph | `og:type` (product у товара, article у статьи, иначе website), `og:site_name`, `og:title`, `og:description`, `og:url` (canonical), `og:image`, `og:locale` (из локали или кода языка: ru-ru — ru_RU), `twitter:card` (summary_large_image у товара и статьи с картинкой), `twitter:title`, `twitter:description`, `twitter:image`. Картинка — исходный файл товара, категории, производителя или статьи, иначе логотип магазина |
 
 ## Микроразметка JSON-LD
@@ -81,6 +82,35 @@
 | AggregateRating | в Product | среднее и число одобренных отзывов, если отзывы включены. Без Offer и рейтинга Product не выводится |
 | BreadcrumbList | все страницы выше | по хлебным крошкам страницы; первая (иконка) — название магазина и корень магазина |
 | Organization | главная | name, url, logo, telephone, email, address — из настроек магазина |
+
+## SEO-поля
+
+| Поле | У кого | Где в админке | На витрине |
+|---|---|---|---|
+| HTML-тег H1 | товар, категория, производитель, информационная страница, статья и раздел блога | вкладка «Общее», перед мета-тегом title, на каждом языке; у производителя — в блоке описания | заменяет название в `<h1>` страницы |
+| Закрыть от индексации | те же | вкладка SEO, сверху | `noindex, follow` и `X-Robots-Tag`, адрес не попадает в карту сайта |
+| Главная категория | товар | вкладка «Связи», под категориями; список следует за добавленными и удалёнными категориями | хлебные крошки товара, открытого не из категории, производителя или поиска; без главной — самая глубокая из включённых категорий товара в этом магазине. Отключённый родитель — крошки остаются как в OpenCart |
+| Описание, мета-теги title, description, keywords | производитель | вкладка «Общее», блок «Описание производителя» с вкладками языков, редактор как у категории | описание под заголовком на первой странице, мета-теги — в шапке |
+
+Поля хранятся в своих таблицах, в таблицы OpenCart ничего не добавляется:
+
+| Таблица | Что |
+|---|---|
+| `oc_ocn_seo_item` | `type`, `item_id`, `noindex`, `main_category_id`; строка есть, только если что-то отмечено |
+| `oc_ocn_seo_description` | `type`, `item_id`, `language_id`, `meta_h1`, `description`, `meta_title`, `meta_description`, `meta_keyword`; строка есть, только если на языке что-то заполнено |
+
+`type` — `product`, `category`, `manufacturer`, `information`, `article`, `topic`. Установщик OpenCart выполняет только INSERT, поэтому таблицы создаёт `system/library/fields.php` при первом обращении (признак готовности — в кеше `ocn_seo.fields`). Удаление расширения таблицы не трогает: при повторной установке поля возвращаются.
+
+События:
+
+| Код | Триггер | Действие |
+|---|---|---|
+| `ocn_seo_fields_form_<тип>` | `admin/view/<маршрут>_form/after` | `fields.form`: поля в HTML формы и скрытый признак `ocn_seo_form` |
+| `ocn_seo_fields_save_<тип>` | `admin/controller/<маршрут>.save/after` | `fields.save`: сохраняет поля, если форма с признаком сохранилась без ошибок |
+| `ocn_seo_fields_delete_<тип>` | `admin/controller/<маршрут>.delete/after` | `fields.delete`: удаляет поля удалённых записей |
+| `ocn_seo_fields_editor` | `admin/controller/catalog/manufacturer.form/before` | `fields.editor`: подключает CKEditor к форме производителя |
+| `ocn_seo_fields_<страница>` | `catalog/view/<страница>/after` для `ocn_seo_fields_views` | `fields.page`: H1, описание производителя |
+| `ocn_seo_fields_breadcrumbs` | `catalog/view/product/product/before` | `fields.breadcrumbs`: крошки товара по главной категории |
 
 Код `other_seo`:
 
@@ -102,6 +132,8 @@
 | `other_seo_noindex_params` | параметры адреса через запятую: `sort, order, limit, filter*, search, tag` |
 | `other_seo_og` | Open Graph и Twitter Card |
 | `other_seo_jsonld` | микроразметка JSON-LD |
+| `other_seo_fields` | SEO-поля в формах и на витрине |
+| `other_seo_product_breadcrumbs` | крошки товара по главной категории |
 
 Типы, части карты, шаблон robots.txt, события и настройки по умолчанию лежат в `system/config/seo.php`. Оттуда их берут расширение и сборка `ocn/re/build.php`, которая в русской сборке пишет те же строки в установочные SQL: расширение установлено и включено сразу.
 
@@ -112,16 +144,20 @@ ocn_seo.ocmod/
   install.json
   system/config/seo.php
   system/library/translit.php
+  system/library/fields.php
   admin/controller/other/seo.php
+  admin/controller/other/fields.php
   admin/model/other/seo.php
   admin/language/{ru-ru,en-gb}/other/seo.php
   admin/view/template/other/seo.twig
   admin/view/template/other/seo_missing.twig
+  admin/view/template/other/fields_{h1,noindex,category,manufacturer}.twig
   catalog/controller/other/seo.php
   catalog/controller/other/sitemap.php
   catalog/controller/other/robots.php
   catalog/controller/other/jsonld.php
   catalog/controller/other/meta.php
+  catalog/controller/other/fields.php
   catalog/model/other/sitemap.php
   catalog/language/{ru-ru,en-gb}/other/seo.php
 ```
