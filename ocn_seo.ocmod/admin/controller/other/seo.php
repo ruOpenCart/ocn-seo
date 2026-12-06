@@ -82,6 +82,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$data['other_seo_noindex_routes'] = (string)$this->config->get('other_seo_noindex_routes');
 		$data['other_seo_noindex_params'] = (string)$this->config->get('other_seo_noindex_params');
 		$data['other_seo_og'] = $this->config->get('other_seo_og');
+		$data['other_seo_jsonld'] = $this->config->get('other_seo_jsonld');
 
 		$robots = (string)$this->config->get('other_seo_robots');
 
@@ -161,7 +162,8 @@ class Seo extends \Opencart\System\Engine\Controller {
 				'other_seo_noindex'        => !empty($this->request->post['other_seo_noindex']) ? '1' : '0',
 				'other_seo_noindex_routes' => $this->getList('other_seo_noindex_routes'),
 				'other_seo_noindex_params' => $this->getList('other_seo_noindex_params'),
-				'other_seo_og'             => !empty($this->request->post['other_seo_og']) ? '1' : '0'
+				'other_seo_og'             => !empty($this->request->post['other_seo_og']) ? '1' : '0',
+				'other_seo_jsonld'         => !empty($this->request->post['other_seo_jsonld']) ? '1' : '0'
 			]);
 
 			$this->clearSitemap();

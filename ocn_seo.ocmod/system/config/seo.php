@@ -110,6 +110,32 @@ $_['ocn_seo_events'][] = [
 	'sort_order'  => 0
 ];
 
+// Pages with schema.org JSON-LD: BreadcrumbList on all, Product on product/product,
+// Organization on common/home. The markup goes before </body> of the page view.
+$_['ocn_seo_jsonld_views'] = [
+	'common/home',
+	'product/product',
+	'product/category',
+	'product/manufacturer_info',
+	'product/special',
+	'information/information',
+	'cms/blog',
+	'cms/blog_info'
+];
+
+foreach ($_['ocn_seo_jsonld_views'] as $view) {
+	$_['ocn_seo_events'][] = [
+		'code'        => 'ocn_seo_jsonld_' . str_replace('/', '_', $view),
+		'description' => 'schema.org JSON-LD markup on the ' . $view . ' page.',
+		'trigger'     => 'catalog/view/' . $view . '/after',
+		'action'      => 'extension/ocn_seo/other/jsonld.page',
+		'status'      => 1,
+		'sort_order'  => 0
+	];
+}
+
+unset($view);
+
 // Parts of the sitemap: storefront route and its parameter, sitemap-<type>-<page>.xml.
 $_['ocn_seo_sitemap_types'] = [
 	'home'         => ['route' => 'common/home', 'param' => ''],
@@ -179,5 +205,6 @@ $_['ocn_seo_settings'] = [
 	'other_seo_noindex'        => '1',
 	'other_seo_noindex_routes' => 'product/search, product/compare, account/*, checkout/*, affiliate/*, information/gdpr*',
 	'other_seo_noindex_params' => 'sort, order, limit, filter*, search, tag',
-	'other_seo_og'             => '1'
+	'other_seo_og'             => '1',
+	'other_seo_jsonld'         => '1'
 ];

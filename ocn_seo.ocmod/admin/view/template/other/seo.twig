@@ -123,6 +123,16 @@
                 <div class="form-text">{{ help_og }}</div>
               </div>
             </div>
+            <div class="row mb-3">
+              <label for="input-jsonld" class="col-sm-2 col-form-label">{{ entry_jsonld }}</label>
+              <div class="col-sm-10">
+                <div class="form-check form-switch form-switch-lg">
+                  <input type="hidden" name="other_seo_jsonld" value="0"/>
+                  <input type="checkbox" name="other_seo_jsonld" value="1" id="input-jsonld" class="form-check-input"{% if other_seo_jsonld %} checked{% endif %}/>
+                </div>
+                <div class="form-text">{{ help_jsonld }}</div>
+              </div>
+            </div>
           </div>
           <div id="tab-sitemap" class="tab-pane">
             <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> {{ text_sitemap_info }}</div>
