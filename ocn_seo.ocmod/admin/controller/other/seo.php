@@ -52,6 +52,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$data['missing'] = $this->url->link('extension/ocn_seo/other/seo.missing', 'user_token=' . $this->session->data['user_token']);
 		$data['generate'] = $this->url->link('extension/ocn_seo/other/seo.generate', 'user_token=' . $this->session->data['user_token']);
 		$data['clear'] = $this->url->link('extension/ocn_seo/other/seo.clear', 'user_token=' . $this->session->data['user_token']);
+		$data['redirect'] = $this->url->link('extension/ocn_seo/other/seo.redirect', 'user_token=' . $this->session->data['user_token']);
 
 		$data['other_seo_status'] = $this->config->get('other_seo_status');
 		$data['other_seo_autofill'] = $this->config->get('other_seo_autofill');
@@ -129,6 +130,8 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$data['setting'] = $this->url->link('setting/setting', 'user_token=' . $this->session->data['user_token']);
 
 		$data['missing_list'] = $this->getMissingList();
+		$data['redirect_list'] = $this->load->controller('extension/ocn_seo/other/redirect.getList');
+		$data['other_seo_redirect'] = $this->config->get('other_seo_redirect');
 
 		$data['header'] = $this->load->controller('common/header');
 		$data['column_left'] = $this->load->controller('common/column_left');
@@ -185,7 +188,8 @@ class Seo extends \Opencart\System\Engine\Controller {
 				'other_seo_url_language'   => !empty($this->request->post['other_seo_url_language']) ? '1' : '0',
 				'other_seo_url_suffix'     => ($this->request->post['other_seo_url_suffix'] ?? '') == '.html' ? '.html' : '',
 				'other_seo_url_slash'      => !empty($this->request->post['other_seo_url_slash']) ? '1' : '0',
-				'other_seo_url_redirect'   => !empty($this->request->post['other_seo_url_redirect']) ? '1' : '0'
+				'other_seo_url_redirect'   => !empty($this->request->post['other_seo_url_redirect']) ? '1' : '0',
+				'other_seo_redirect'       => !empty($this->request->post['other_seo_redirect']) ? '1' : '0'
 			]);
 
 			$this->clearSitemap();
@@ -195,6 +199,20 @@ class Seo extends \Opencart\System\Engine\Controller {
 
 		$this->response->addHeader('Content-Type: application/json');
 		$this->response->setOutput(json_encode($json));
+	}
+
+	/**
+	 * Redirect table: list, save, delete, import, export by the action parameter. The table
+	 * has its own controller; the requests come here, the route the user group may open.
+	 *
+	 * @return void
+	 */
+	public function redirect(): void {
+		$action = (string)($this->request->get['action'] ?? 'list');
+
+		if (in_array($action, ['list', 'save', 'delete', 'import', 'export'], true)) {
+			$this->load->controller('extension/ocn_seo/other/redirect.' . $action);
+		}
 	}
 
 	/**

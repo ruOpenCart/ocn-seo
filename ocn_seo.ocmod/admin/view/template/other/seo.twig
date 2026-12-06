@@ -23,6 +23,7 @@
         <ul class="nav nav-tabs">
           <li class="nav-item"><a href="#tab-general" data-bs-toggle="tab" class="nav-link active">{{ text_general }}</a></li>
           <li class="nav-item"><a href="#tab-url" data-bs-toggle="tab" class="nav-link">{{ text_url }}</a></li>
+          <li class="nav-item"><a href="#tab-redirect" data-bs-toggle="tab" class="nav-link">{{ text_redirect }}</a></li>
           <li class="nav-item"><a href="#tab-generate" data-bs-toggle="tab" class="nav-link">{{ text_generate }}</a></li>
           <li class="nav-item"><a href="#tab-meta" data-bs-toggle="tab" class="nav-link">{{ text_meta }}</a></li>
           <li class="nav-item"><a href="#tab-sitemap" data-bs-toggle="tab" class="nav-link">{{ text_sitemap }}</a></li>
@@ -145,6 +146,81 @@
                 <div class="form-text">{{ help_url_redirect }}</div>
               </div>
             </div>
+          </div>
+          <div id="tab-redirect" class="tab-pane">
+            <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> {{ text_redirect_info }}</div>
+            <div class="row mb-3">
+              <label for="input-redirect" class="col-sm-2 col-form-label">{{ entry_status }}</label>
+              <div class="col-sm-10">
+                <div class="form-check form-switch form-switch-lg">
+                  <input type="hidden" name="other_seo_redirect" value="0"/>
+                  <input type="checkbox" name="other_seo_redirect" value="1" id="input-redirect" class="form-check-input"{% if other_seo_redirect %} checked{% endif %}/>
+                </div>
+                <div class="form-text">{{ help_redirect }}</div>
+              </div>
+            </div>
+            <fieldset id="redirect-form">
+              <legend data-add="{{ text_redirect_add }}" data-edit="{{ text_redirect_edit }}">{{ text_redirect_add }}</legend>
+              <input type="hidden" id="input-redirect-id" value="0"/>
+              <div class="row mb-3">
+                <label for="input-redirect-from" class="col-sm-2 col-form-label">{{ entry_redirect_from }}</label>
+                <div class="col-sm-10">
+                  <input type="text" id="input-redirect-from" placeholder="/old-page.html" class="form-control"/>
+                  <div id="error-redirect-from" class="invalid-feedback"></div>
+                </div>
+              </div>
+              <div class="row mb-3">
+                <label for="input-redirect-to" class="col-sm-2 col-form-label">{{ entry_redirect_to }}</label>
+                <div class="col-sm-10">
+                  <input type="text" id="input-redirect-to" placeholder="/iphone" class="form-control"/>
+                  <div id="error-redirect-to" class="invalid-feedback"></div>
+                </div>
+              </div>
+              <div class="row mb-3">
+                <label for="input-redirect-code" class="col-sm-2 col-form-label">{{ entry_redirect_code }}</label>
+                <div class="col-sm-10">
+                  <select id="input-redirect-code" class="form-select">
+                    <option value="301">301</option>
+                    <option value="302">302</option>
+                  </select>
+                  <div class="form-text">{{ help_redirect_code }}</div>
+                </div>
+              </div>
+              <div class="row mb-3">
+                <label for="input-redirect-status" class="col-sm-2 col-form-label">{{ entry_redirect_status }}</label>
+                <div class="col-sm-10">
+                  <div class="form-check form-switch form-switch-lg">
+                    <input type="checkbox" id="input-redirect-status" class="form-check-input" checked/>
+                  </div>
+                </div>
+              </div>
+              <div class="text-end mb-3">
+                <button type="button" id="button-redirect-cancel" class="btn btn-light d-none">{{ button_cancel }}</button>
+                <button type="button" id="button-redirect-save" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> {{ button_redirect_save }}</button>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>{{ text_redirect_list }}</legend>
+              <div class="input-group mb-3">
+                <input type="text" id="input-redirect-filter" placeholder="{{ entry_redirect_filter }}" class="form-control"/>
+                <button type="button" id="button-redirect-filter" class="btn btn-light"><i class="fa-solid fa-filter"></i> {{ button_filter }}</button>
+              </div>
+              <div id="redirect-list">{{ redirect_list }}</div>
+              <div class="text-end mb-3">
+                <button type="button" id="button-redirect-delete" class="btn btn-danger"><i class="fa-regular fa-trash-can"></i> {{ button_redirect_delete }}</button>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>{{ text_redirect_import }}</legend>
+              <div class="mb-3">
+                <textarea id="input-redirect-import" rows="6" placeholder="/old-page.html;/iphone&#10;/catalog/*;/*;301" class="form-control"></textarea>
+                <div class="form-text">{{ help_redirect_import }}</div>
+              </div>
+              <div class="text-end">
+                <a href="{{ redirect }}&action=export" class="btn btn-light"><i class="fa-solid fa-download"></i> {{ button_redirect_export }}</a>
+                <button type="button" id="button-redirect-import" class="btn btn-primary"><i class="fa-solid fa-upload"></i> {{ button_redirect_import }}</button>
+              </div>
+            </fieldset>
           </div>
           <div id="tab-generate" class="tab-pane">
             <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> {{ text_generate_info }}</div>
@@ -393,5 +469,173 @@ $('#button-generate').on('click', function() {
 
     next();
 });
+//--></script>
+<script type="text/javascript"><!--
+// Redirect table. Its fields have no names: the settings form does not send them.
+(function() {
+    var base = $('<textarea/>').html('{{ redirect }}').text();
+    var filter = '';
+
+    var notify = function(json) {
+        $('.alert-dismissible').remove();
+
+        if (json['success']) {
+            $('#alert').prepend('<div class="alert alert-success alert-dismissible"><i class="fa-solid fa-circle-check"></i> ' + json['success'] + ' <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>');
+        }
+
+        var error = typeof json['error'] == 'string' ? json['error'] : (json['error'] && json['error']['warning']);
+
+        if (error) {
+            $('#alert').prepend('<div class="alert alert-danger alert-dismissible"><i class="fa-solid fa-circle-exclamation"></i> ' + error + ' <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>');
+        }
+    };
+
+    var load = function(url) {
+        $('#redirect-list').load(url || (base + '&action=list&filter=' + encodeURIComponent(filter)));
+    };
+
+    var reset = function() {
+        $('#input-redirect-id').val('0');
+        $('#input-redirect-from, #input-redirect-to').val('').removeClass('is-invalid');
+        $('#input-redirect-code').val('301');
+        $('#input-redirect-status').prop('checked', true);
+        $('#redirect-form legend').text($('#redirect-form legend').attr('data-add'));
+        $('#button-redirect-cancel').addClass('d-none');
+    };
+
+    // Enter in these fields does not save the settings form.
+    $('#tab-redirect').on('keydown', 'input', function(e) {
+        if (e.key == 'Enter') {
+            e.preventDefault();
+
+            if (this.id == 'input-redirect-filter') {
+                $('#button-redirect-filter').trigger('click');
+            }
+        }
+    });
+
+    $('#button-redirect-save').on('click', function() {
+        var button = this;
+
+        $.ajax({
+            url: base + '&action=save',
+            type: 'post',
+            dataType: 'json',
+            data: {
+                redirect_id: $('#input-redirect-id').val(),
+                from_url: $('#input-redirect-from').val(),
+                to_url: $('#input-redirect-to').val(),
+                code: $('#input-redirect-code').val(),
+                status: $('#input-redirect-status').prop('checked') ? 1 : 0
+            },
+            beforeSend: function() {
+                $(button).button('loading');
+            },
+            complete: function() {
+                $(button).button('reset');
+            },
+            success: function(json) {
+                $('#input-redirect-from, #input-redirect-to').removeClass('is-invalid');
+
+                if (json['error']) {
+                    for (var key in json['error']) {
+                        if (key != 'warning') {
+                            $('#input-redirect-' + key.replace('_url', '')).addClass('is-invalid');
+                            $('#error-redirect-' + key.replace('_url', '')).html(json['error'][key]);
+                        }
+                    }
+                }
+
+                notify(json);
+
+                if (json['success']) {
+                    reset();
+                    load();
+                }
+            },
+            error: function(xhr, ajaxOptions, thrownError) {
+                console.log(thrownError + "\r\n" + xhr.statusText + "\r\n" + xhr.responseText);
+            }
+        });
+    });
+
+    $('#button-redirect-cancel').on('click', reset);
+
+    $('#redirect-list').on('click', '.redirect-edit', function() {
+        var data = $(this).data();
+
+        $('#input-redirect-id').val(data.id);
+        $('#input-redirect-from').val($(this).closest('tr').find('.redirect-from').text());
+        $('#input-redirect-to').val($(this).closest('tr').find('.redirect-to').text());
+        $('#input-redirect-code').val(data.code);
+        $('#input-redirect-status').prop('checked', data.status == 1);
+        $('#redirect-form legend').text($('#redirect-form legend').attr('data-edit'));
+        $('#button-redirect-cancel').removeClass('d-none');
+
+        document.getElementById('redirect-form').scrollIntoView({behavior: 'smooth'});
+    });
+
+    $('#redirect-list').on('click', '.pagination a', function(e) {
+        e.preventDefault();
+
+        load(this.href);
+    });
+
+    $('#button-redirect-filter').on('click', function() {
+        filter = $('#input-redirect-filter').val();
+
+        load();
+    });
+
+    $('#button-redirect-delete').on('click', function() {
+        var selected = $('#redirect-list .redirect-selected:checked').map(function() {
+            return this.value;
+        }).get();
+
+        if (!selected.length || !confirm('{{ text_confirm }}')) {
+            return;
+        }
+
+        $.ajax({
+            url: base + '&action=delete',
+            type: 'post',
+            dataType: 'json',
+            data: {selected: selected},
+            success: function(json) {
+                notify(json);
+
+                if (json['success']) {
+                    load();
+                }
+            }
+        });
+    });
+
+    $('#button-redirect-import').on('click', function() {
+        var button = this;
+
+        $.ajax({
+            url: base + '&action=import',
+            type: 'post',
+            dataType: 'json',
+            data: {import: $('#input-redirect-import').val()},
+            beforeSend: function() {
+                $(button).button('loading');
+            },
+            complete: function() {
+                $(button).button('reset');
+            },
+            success: function(json) {
+                notify(json);
+
+                if (json['success']) {
+                    $('#input-redirect-import').val('');
+
+                    load();
+                }
+            }
+        });
+    });
+})();
 //--></script>
 {{ footer }}

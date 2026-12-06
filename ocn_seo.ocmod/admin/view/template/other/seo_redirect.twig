@@ -1,0 +1,36 @@
+<div class="table-responsive">
+  <table class="table table-bordered table-hover">
+    <thead>
+      <tr>
+        <td class="text-center" style="width: 1px;"><input type="checkbox" onclick="$('#redirect-list .redirect-selected').prop('checked', $(this).prop('checked'));" class="form-check-input"/></td>
+        <td>{{ column_from }}</td>
+        <td>{{ column_to }}</td>
+        <td class="text-center">{{ column_code }}</td>
+        <td class="text-end">{{ column_hits }}</td>
+        <td>{{ column_date_used }}</td>
+        <td class="text-end">{{ column_action }}</td>
+      </tr>
+    </thead>
+    <tbody>
+      {% for redirect in redirects %}
+        <tr{% if not redirect.status %} class="text-body-secondary"{% endif %}>
+          <td class="text-center"><input type="checkbox" value="{{ redirect.redirect_id }}" class="form-check-input redirect-selected"/></td>
+          <td class="text-break"><span class="redirect-from">{{ redirect.from_url }}</span>{% if not redirect.status %} <span class="badge bg-secondary">{{ text_disabled }}</span>{% endif %}</td>
+          <td class="text-break redirect-to">{{ redirect.to_url }}</td>
+          <td class="text-center">{{ redirect.code }}</td>
+          <td class="text-end">{{ redirect.hits }}</td>
+          <td>{{ redirect.date_used }}</td>
+          <td class="text-end"><button type="button" data-id="{{ redirect.redirect_id }}" data-code="{{ redirect.code }}" data-status="{{ redirect.status }}" title="{{ button_edit }}" class="btn btn-primary btn-sm redirect-edit"><i class="fa-solid fa-pencil"></i></button></td>
+        </tr>
+      {% else %}
+        <tr>
+          <td colspan="7" class="text-center">{{ text_no_results }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="row">
+  <div class="col-sm-6 text-start">{{ pagination }}</div>
+  <div class="col-sm-6 text-end">{{ results }}</div>
+</div>

@@ -209,6 +209,15 @@ $_['ocn_seo_events'][] = [
 	'sort_order'  => 0
 ];
 
+$_['ocn_seo_events'][] = [
+	'code'        => 'ocn_seo_redirect',
+	'description' => 'Redirect table: an address that is not found leads to its new address.',
+	'trigger'     => 'catalog/controller/error/not_found/before',
+	'action'      => 'extension/ocn_seo/other/redirect',
+	'status'      => 1,
+	'sort_order'  => 0
+];
+
 // SEO URL router: from the startup table of OpenCart, after the core has read the address.
 $_['ocn_seo_startups'] = [
 	[
@@ -277,6 +286,7 @@ Sitemap: {sitemap}
 // fields: SEO fields in the admin forms and on the storefront; product_breadcrumbs: by the main category.
 // router: the SEO URL router; url_product: short, category or manufacturer; url_language: the default
 // language without a prefix; url_suffix: '' or .html; url_slash: / at the end; url_redirect: 301.
+// redirect: the redirect table.
 $_['ocn_seo_settings'] = [
 	'other_seo_status'         => '1',
 	'other_seo_autofill'       => '1',
@@ -301,5 +311,6 @@ $_['ocn_seo_settings'] = [
 	'other_seo_url_language'   => '1',
 	'other_seo_url_suffix'     => '',
 	'other_seo_url_slash'      => '0',
-	'other_seo_url_redirect'   => '1'
+	'other_seo_url_redirect'   => '1',
+	'other_seo_redirect'       => '1'
 ];

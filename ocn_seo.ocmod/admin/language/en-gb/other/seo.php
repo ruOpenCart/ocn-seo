@@ -37,10 +37,25 @@ $_['text_url_product_short'] = 'Short: /iphone';
 $_['text_url_product_category'] = 'With the main category: /smartphone/iphone';
 $_['text_url_product_manufacturer'] = 'With the manufacturer: /apple/iphone';
 $_['text_url_suffix_none'] = 'No ending';
+$_['text_redirect']        = 'Redirects';
+$_['text_redirect_info']   = 'Old address → new one: for moving from another CMS or after addresses change. A redirect works only if there is no page at the old address (404): it does not cover existing pages. The old address is a path from the store root or a full URL, the domain does not matter. Parameters (?id=5) count if given, their order does not. * at the end matches every address that starts so: /catalog/* → /*, the rest takes the place of * in the new address. Query parameters (utm and others) go on to the new address if the old one has none. The new address is a path of the store (/iphone) or a full URL.';
+$_['text_redirect_add']    = 'Add redirect';
+$_['text_redirect_edit']   = 'Edit redirect';
+$_['text_redirect_list']   = 'Table';
+$_['text_redirect_import'] = 'Import and export';
+$_['text_redirect_saved']  = 'Redirect saved.';
+$_['text_redirect_deleted'] = 'Redirects deleted.';
+$_['text_imported']        = 'Added: %s, updated: %s.';
+$_['text_import_skipped']  = 'Lines without an old or a new address skipped: %s.';
 
 // Column
 $_['column_entity']        = 'Items';
 $_['column_missing']       = 'Empty SEO URLs';
+$_['column_from']          = 'Old address';
+$_['column_to']            = 'New address';
+$_['column_code']          = 'Code';
+$_['column_hits']          = 'Hits';
+$_['column_date_used']     = 'Last hit';
 
 // Entry
 $_['entry_status']         = 'Status';
@@ -73,6 +88,11 @@ $_['entry_url_language']   = 'Default language without a prefix';
 $_['entry_url_suffix']     = 'Address ending';
 $_['entry_url_slash']      = 'Slash at the end';
 $_['entry_url_redirect']   = '301 to the main address';
+$_['entry_redirect_from']  = 'Old address';
+$_['entry_redirect_to']    = 'New address';
+$_['entry_redirect_code']  = 'Response code';
+$_['entry_redirect_status'] = 'Enabled';
+$_['entry_redirect_filter'] = 'Part of the old or the new address';
 
 // Help
 $_['help_autofill']        = 'An empty SEO URL field in the form of a product, category, manufacturer, information page, article or blog topic is filled from the name when the form is saved. A filled field stays as it is.';
@@ -101,12 +121,24 @@ $_['help_url_language']    = 'The default language of the store opens without /e
 $_['help_url_suffix']      = 'Added to the addresses of products, information pages and blog articles.';
 $_['help_url_slash']       = '/ at the end of the other addresses: categories, manufacturers, blog topics, service pages.';
 $_['help_url_redirect']    = 'A page opened by another address (index.php?route=…, an old address, other letter case, a path of another category, page=1) is redirected to its own address with 301. Only GET requests that are not AJAX; the address parameters (utm, yclid and others) stay.';
+$_['help_redirect']        = 'Turn it off to stop the table without deleting it.';
+$_['help_redirect_code']   = '301: the address changed for good, search engines move the page weight to the new one. 302: for a while.';
+$_['help_redirect_import'] = 'Lines «old address;new address;code», a CSV of Excel or LibreOffice; the separator is ; , a tab or a comma. The code is 301 or 302, 301 by default. An old address already in the table gets the new one. The export file can be opened in a spreadsheet, edited and pasted here.';
 
 // Button
 $_['button_generate']      = 'Fill empty';
 $_['button_clear']         = 'Refresh now';
 $_['button_robots_default'] = 'Restore the default template';
+$_['button_redirect_save'] = 'Save redirect';
+$_['button_redirect_delete'] = 'Delete selected';
+$_['button_redirect_import'] = 'Import';
+$_['button_redirect_export'] = 'Download CSV';
 
 // Error
 $_['error_permission']     = 'Warning: You do not have permission to modify the SEO settings!';
 $_['error_entity']         = 'Unknown item type.';
+$_['error_redirect_from']  = 'Enter the old address: a page path or URL, not the store root.';
+$_['error_redirect_to']    = 'Enter the new address: a store path or URL, without spaces.';
+$_['error_redirect_loop']  = 'The new address is the old one.';
+$_['error_redirect_exists'] = 'This old address already has a redirect.';
+$_['error_import_empty']   = 'Paste the lines to import.';
