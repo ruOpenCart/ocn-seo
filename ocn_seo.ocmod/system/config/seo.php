@@ -76,9 +76,83 @@ foreach ($_['ocn_seo_entities'] as $code => $entity) {
 
 unset($code, $entity);
 
+// /sitemap.xml and /robots.txt have no file in the store root: the server passes them to index.php
+// as _route_, OpenCart finds no SEO URL and opens error/not_found (common/home while SEO URLs are off).
+// Before that page the event serves the sitemap or robots.txt instead.
+foreach (['error/not_found' => 'not_found', 'common/home' => 'home'] as $trigger => $code) {
+	$_['ocn_seo_events'][] = [
+		'code'        => 'ocn_seo_route_' . $code,
+		'description' => 'Serves /sitemap.xml, its parts and /robots.txt, which have no file in the store root.',
+		'trigger'     => 'catalog/controller/' . $trigger . '/before',
+		'action'      => 'extension/ocn_seo/other/seo.route',
+		'status'      => 1,
+		'sort_order'  => 0
+	];
+}
+
+unset($trigger, $code);
+
+// Parts of the sitemap: storefront route and its parameter, sitemap-<type>-<page>.xml.
+$_['ocn_seo_sitemap_types'] = [
+	'home'         => ['route' => 'common/home', 'param' => ''],
+	'information'  => ['route' => 'information/information', 'param' => 'information_id'],
+	'category'     => ['route' => 'product/category', 'param' => 'path'],
+	'product'      => ['route' => 'product/product', 'param' => 'product_id'],
+	'manufacturer' => ['route' => 'product/manufacturer.info', 'param' => 'manufacturer_id'],
+	'topic'        => ['route' => 'cms/blog', 'param' => 'topic_id'],
+	'article'      => ['route' => 'cms/blog.info', 'param' => 'article_id']
+];
+
+// Pages robots.txt closes by their SEO URL ({service} in the template), path with $ at the end.
+$_['ocn_seo_robots_routes'] = [
+	'checkout/cart',
+	'checkout/checkout',
+	'account/login',
+	'account/register',
+	'account/forgotten',
+	'account/account',
+	'account/wishlist',
+	'product/compare',
+	'product/search'
+];
+
+// robots.txt while the setting is empty. {sitemap}: address of the sitemap of the store,
+// {service}: the lines for the pages above, {host}: the store host.
+$_['ocn_seo_robots_default'] = 'User-agent: *
+Disallow: /*route=account/
+Disallow: /*route=checkout/
+Disallow: /*route=product/search
+Disallow: /*route=product/compare
+Disallow: /*route=error/
+Disallow: /*?search=
+Disallow: /*&search=
+Disallow: /*?tag=
+Disallow: /*&tag=
+Disallow: /*?sort=
+Disallow: /*&sort=
+Disallow: /*?order=
+Disallow: /*&order=
+Disallow: /*?limit=
+Disallow: /*&limit=
+Disallow: /*?filter_
+Disallow: /*&filter_
+{service}
+Clean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&ysclid&gclid&fbclid&openstat&from
+
+Sitemap: {sitemap}
+';
+
 // translit: simple (shch, kh, ts) or gost (GOST 7.79-2000 B: shh, x, cz).
+// sitemap_limit: addresses in one part of the sitemap, at most 50 000; sitemap_cache: hours, 0 is no cache.
+// robots: robots.txt template, empty is ocn_seo_robots_default.
 $_['ocn_seo_settings'] = [
-	'other_seo_status'   => '1',
-	'other_seo_autofill' => '1',
-	'other_seo_translit' => 'simple'
+	'other_seo_status'         => '1',
+	'other_seo_autofill'       => '1',
+	'other_seo_translit'       => 'simple',
+	'other_seo_sitemap_status' => '1',
+	'other_seo_sitemap_image'  => '1',
+	'other_seo_sitemap_limit'  => '10000',
+	'other_seo_sitemap_cache'  => '24',
+	'other_seo_robots_status'  => '1',
+	'other_seo_robots'         => ''
 ];

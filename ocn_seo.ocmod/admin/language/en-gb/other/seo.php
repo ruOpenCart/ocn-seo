@@ -22,6 +22,11 @@ $_['text_entity_manufacturer'] = 'Manufacturers';
 $_['text_entity_information']  = 'Information pages';
 $_['text_entity_article']      = 'Blog articles';
 $_['text_entity_topic']        = 'Blog topics';
+$_['text_sitemap']         = 'Sitemap';
+$_['text_robots']          = 'robots.txt';
+$_['text_sitemap_info']    = 'XML sitemap for search engines: the home page, information pages, categories, products, manufacturers, blog topics and articles — enabled ones of the store the sitemap is asked for. /sitemap.xml lists the parts, the parts are /sitemap-product-1.xml and so on. Addresses are the same as the storefront links, in every enabled language. Ready parts are cached until they expire or the button is pressed.';
+$_['text_cleared']         = 'Sitemap cache cleared, it is made anew on the next request.';
+$_['text_robots_file']     = 'There is a robots.txt file in the store root. The server gives it by itself and the template below is not used. Delete or rename the file to use the template.';
 
 // Column
 $_['column_entity']        = 'Items';
@@ -31,13 +36,25 @@ $_['column_missing']       = 'Empty SEO URLs';
 $_['entry_status']         = 'Status';
 $_['entry_autofill']       = 'Fill on save';
 $_['entry_translit']       = 'Transliteration';
+$_['entry_sitemap_url']    = 'Sitemap address';
+$_['entry_sitemap_image']  = 'Product images';
+$_['entry_sitemap_limit']  = 'Addresses per part';
+$_['entry_sitemap_cache']  = 'Cache, hours';
+$_['entry_robots']         = 'Template';
 
 // Help
 $_['help_autofill']        = 'An empty SEO URL field in the form of a product, category, manufacturer, information page, article or blog topic is filled from the name when the form is saved. A filled field stays as it is.';
 $_['help_translit']        = 'How Cyrillic letters become Latin. Saved addresses stay as they are.';
+$_['help_sitemap_url']     = 'Add it in the webmaster tools of the search engines. It is also in the Sitemap line of robots.txt. While SEO URLs are off the address goes through index.php: the server may not pass /sitemap.xml to OpenCart.';
+$_['help_sitemap_image']   = 'Main and additional product images in the sitemap (image:image).';
+$_['help_sitemap_limit']   = 'From 100 to 50 000. Each product gives an address in each enabled language. Smaller parts are made faster on a slow hosting.';
+$_['help_sitemap_cache']   = 'Hours a ready part is given from the cache. 0 makes it on every request. Saving the settings clears the cache too.';
+$_['help_robots']          = 'Given at /robots.txt. {sitemap} is the sitemap address of the store, {host} its domain, {service} the Disallow lines for the SEO URLs of the cart, checkout, login, register, account, wishlist, compare and search in each language. Clean-param is for Yandex: addresses with utm, yclid and other tags count as one page.';
 
 // Button
 $_['button_generate']      = 'Fill empty';
+$_['button_clear']         = 'Refresh now';
+$_['button_robots_default'] = 'Restore the default template';
 
 // Error
 $_['error_permission']     = 'Warning: You do not have permission to modify the SEO settings!';

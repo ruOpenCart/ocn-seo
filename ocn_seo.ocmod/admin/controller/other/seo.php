@@ -51,6 +51,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$data['back'] = $this->url->link('marketplace/extension', 'user_token=' . $this->session->data['user_token'] . '&type=other');
 		$data['missing'] = $this->url->link('extension/ocn_seo/other/seo.missing', 'user_token=' . $this->session->data['user_token']);
 		$data['generate'] = $this->url->link('extension/ocn_seo/other/seo.generate', 'user_token=' . $this->session->data['user_token']);
+		$data['clear'] = $this->url->link('extension/ocn_seo/other/seo.clear', 'user_token=' . $this->session->data['user_token']);
 
 		$data['other_seo_status'] = $this->config->get('other_seo_status');
 		$data['other_seo_autofill'] = $this->config->get('other_seo_autofill');
@@ -66,6 +67,41 @@ class Seo extends \Opencart\System\Engine\Controller {
 				'text'  => sprintf($this->language->get('text_translit_' . $scheme), Translit::slug($example, $scheme))
 			];
 		}
+
+		$config = $this->getPackageConfig();
+
+		$data['other_seo_sitemap_status'] = $this->config->get('other_seo_sitemap_status');
+		$data['other_seo_sitemap_image'] = $this->config->get('other_seo_sitemap_image');
+		$data['other_seo_sitemap_limit'] = (int)$this->config->get('other_seo_sitemap_limit') ?: 10000;
+		$data['other_seo_sitemap_cache'] = (int)$this->config->get('other_seo_sitemap_cache');
+		$data['other_seo_robots_status'] = $this->config->get('other_seo_robots_status');
+
+		$robots = (string)$this->config->get('other_seo_robots');
+
+		$data['other_seo_robots'] = trim($robots) !== '' ? $robots : $config['ocn_seo_robots_default'];
+		$data['robots_default'] = $config['ocn_seo_robots_default'];
+
+		// Addresses of every store. Without SEO URLs the server may not pass /sitemap.xml to OpenCart.
+		$this->load->model('setting/store');
+
+		$stores = [['name' => $this->config->get('config_name'), 'url' => HTTP_CATALOG]];
+
+		foreach ($this->model_setting_store->getStores() as $store) {
+			$stores[] = ['name' => $store['name'], 'url' => $store['url']];
+		}
+
+		$data['stores'] = [];
+
+		foreach ($stores as $store) {
+			$data['stores'][] = [
+				'name'    => $store['name'],
+				'sitemap' => $this->config->get('config_seo_url') ? $store['url'] . 'sitemap.xml' : $store['url'] . 'index.php?route=extension/ocn_seo/other/sitemap',
+				'robots'  => $store['url'] . 'robots.txt'
+			];
+		}
+
+		// A robots.txt file in the root is given by the server itself, the template is not used.
+		$data['robots_file'] = is_file(DIR_OPENCART . 'robots.txt');
 
 		$data['seo_url'] = $this->config->get('config_seo_url');
 		$data['setting'] = $this->url->link('setting/setting', 'user_token=' . $this->session->data['user_token']);
@@ -94,13 +130,28 @@ class Seo extends \Opencart\System\Engine\Controller {
 		}
 
 		if (!$json) {
+			// The template as typed; the default one is kept as empty, so it follows the updates of the extension.
+			$robots = str_replace(["\r\n", "\r"], "\n", html_entity_decode((string)($this->request->post['other_seo_robots'] ?? ''), ENT_QUOTES, 'UTF-8'));
+
+			if (trim($robots) == trim($this->getPackageConfig()['ocn_seo_robots_default'])) {
+				$robots = '';
+			}
+
 			$this->load->model('setting/setting');
 
 			$this->model_setting_setting->editSetting('other_seo', [
-				'other_seo_status'   => !empty($this->request->post['other_seo_status']) ? '1' : '0',
-				'other_seo_autofill' => !empty($this->request->post['other_seo_autofill']) ? '1' : '0',
-				'other_seo_translit' => ($this->request->post['other_seo_translit'] ?? '') == 'gost' ? 'gost' : 'simple'
+				'other_seo_status'         => !empty($this->request->post['other_seo_status']) ? '1' : '0',
+				'other_seo_autofill'       => !empty($this->request->post['other_seo_autofill']) ? '1' : '0',
+				'other_seo_translit'       => ($this->request->post['other_seo_translit'] ?? '') == 'gost' ? 'gost' : 'simple',
+				'other_seo_sitemap_status' => !empty($this->request->post['other_seo_sitemap_status']) ? '1' : '0',
+				'other_seo_sitemap_image'  => !empty($this->request->post['other_seo_sitemap_image']) ? '1' : '0',
+				'other_seo_sitemap_limit'  => (string)min(50000, max(100, (int)($this->request->post['other_seo_sitemap_limit'] ?? 10000))),
+				'other_seo_sitemap_cache'  => (string)max(0, (int)($this->request->post['other_seo_sitemap_cache'] ?? 24)),
+				'other_seo_robots_status'  => !empty($this->request->post['other_seo_robots_status']) ? '1' : '0',
+				'other_seo_robots'         => $robots
 			]);
+
+			$this->clearSitemap();
 
 			$json['success'] = $this->language->get('text_success');
 		}
@@ -184,6 +235,39 @@ class Seo extends \Opencart\System\Engine\Controller {
 	}
 
 	/**
+	 * Clears the ready sitemap files, for AJAX: the next request makes them anew.
+	 *
+	 * @return void
+	 */
+	public function clear(): void {
+		$this->load->language('extension/ocn_seo/other/seo');
+
+		$json = [];
+
+		if (!$this->user->hasPermission('modify', 'extension/ocn_seo/other/seo')) {
+			$json['error'] = $this->language->get('error_permission');
+		} else {
+			$this->clearSitemap();
+
+			$json['success'] = $this->language->get('text_cleared');
+		}
+
+		$this->response->addHeader('Content-Type: application/json');
+		$this->response->setOutput(json_encode($json));
+	}
+
+	/**
+	 * Clear Sitemap
+	 *
+	 * @return void
+	 */
+	private function clearSitemap(): void {
+		foreach (glob(DIR_CACHE . 'ocn_seo/sitemap.*.xml') ?: [] as $file) {
+			@unlink($file);
+		}
+	}
+
+	/**
 	 * Install
 	 *
 	 * @return void
@@ -222,6 +306,8 @@ class Seo extends \Opencart\System\Engine\Controller {
 		foreach ($this->getPackageConfig()['ocn_seo_events'] as $event) {
 			$this->model_setting_event->deleteEventByCode($event['code']);
 		}
+
+		$this->clearSitemap();
 	}
 
 	/**
