@@ -176,10 +176,16 @@ class Fields extends \Opencart\System\Engine\Controller {
 
 		$fields->editItem($type, $item_id, (int)!empty($this->request->post['ocn_seo_noindex']), $main_category_id);
 
+		$this->load->model('localisation/language');
+
+		$language_ids = array_map('intval', array_column($this->model_localisation_language->getLanguages(), 'language_id'));
+
 		$descriptions = [];
 
 		foreach ((array)($this->request->post['ocn_seo_description'] ?? []) as $language_id => $description) {
-			$descriptions[(int)$language_id] = array_map('strval', (array)$description);
+			if (in_array((int)$language_id, $language_ids, true)) {
+				$descriptions[(int)$language_id] = array_map('strval', (array)$description);
+			}
 		}
 
 		$fields->editDescriptions($type, $item_id, $descriptions);

@@ -54,13 +54,13 @@ $_['entry_sitemap_cache']  = 'Cache, hours';
 $_['entry_robots']         = 'Template';
 $_['entry_fields']         = 'SEO fields';
 $_['entry_product_breadcrumbs'] = 'Product breadcrumbs';
-$_['entry_h1']             = 'HTML tag H1';
+$_['entry_h1']             = 'HTML Tag H1';
 $_['entry_noindex_item']   = 'Close from indexing';
 $_['entry_main_category']  = 'Main category';
 $_['entry_description']    = 'Description';
-$_['entry_meta_title']     = 'Meta tag title';
-$_['entry_meta_description'] = 'Meta tag description';
-$_['entry_meta_keyword']   = 'Meta tag keywords';
+$_['entry_meta_title']     = 'Meta Tag Title';
+$_['entry_meta_description'] = 'Meta Tag Description';
+$_['entry_meta_keyword']   = 'Meta Tag Keywords';
 
 // Help
 $_['help_autofill']        = 'An empty SEO URL field in the form of a product, category, manufacturer, information page, article or blog topic is filled from the name when the form is saved. A filled field stays as it is.';

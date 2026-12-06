@@ -58,7 +58,7 @@ $_['entry_h1']             = 'HTML-тег H1';
 $_['entry_noindex_item']   = 'Закрыть от индексации';
 $_['entry_main_category']  = 'Главная категория';
 $_['entry_description']    = 'Описание';
-$_['entry_meta_title']     = 'Мета-тег Title';
+$_['entry_meta_title']     = 'Мета-тег title';
 $_['entry_meta_description'] = 'Мета-тег Description';
 $_['entry_meta_keyword']   = 'Мета-тег Keywords';
 
