@@ -116,6 +116,9 @@
             </div>
           </div>
           <div id="tab-robots" class="tab-pane">
+            {% if not seo_url %}
+              <div class="alert alert-warning"><i class="fa-solid fa-circle-exclamation"></i> {{ text_robots_seo_off }}</div>
+            {% endif %}
             {% if robots_file %}
               <div class="alert alert-warning"><i class="fa-solid fa-circle-exclamation"></i> {{ text_robots_file }}</div>
             {% endif %}

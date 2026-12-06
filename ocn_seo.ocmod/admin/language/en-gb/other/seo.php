@@ -27,6 +27,7 @@ $_['text_robots']          = 'robots.txt';
 $_['text_sitemap_info']    = 'XML sitemap for search engines: the home page, information pages, categories, products, manufacturers, blog topics and articles — enabled ones of the store the sitemap is asked for. /sitemap.xml lists the parts, the parts are /sitemap-product-1.xml and so on. Addresses are the same as the storefront links, in every enabled language. Ready parts are cached until they expire or the button is pressed.';
 $_['text_cleared']         = 'Sitemap cache cleared, it is made anew on the next request.';
 $_['text_robots_file']     = 'There is a robots.txt file in the store root. The server gives it by itself and the template below is not used. Delete or rename the file to use the template.';
+$_['text_robots_seo_off']  = 'SEO URLs are off. /robots.txt comes from the template only if the server passes this address to index.php: the .htaccess rules on Apache, try_files on nginx. Otherwise the address does not open.';
 
 // Column
 $_['column_entity']        = 'Items';
