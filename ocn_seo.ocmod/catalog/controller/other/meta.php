@@ -106,12 +106,12 @@ class Meta extends \Opencart\System\Engine\Controller {
 			return;
 		}
 
-		$html = implode("\n  ", $tags) . "\n  ";
+		$html = "\n  " . implode("\n  ", $tags);
 
-		if (preg_match('/<base [^>]*>\s*/i', $output, $match, PREG_OFFSET_CAPTURE)) {
-			$output = substr_replace($output, $match[0][0] . $html, $match[0][1], strlen($match[0][0]));
+		if (preg_match('/<base [^>]*>/i', $output, $match, PREG_OFFSET_CAPTURE)) {
+			$output = substr_replace($output, $html, $match[0][1] + strlen($match[0][0]), 0);
 		} elseif (stripos($output, '</head>') !== false) {
-			$output = substr_replace($output, $html . '</head>', (int)stripos($output, '</head>'), 7);
+			$output = substr_replace($output, $html . "\n", (int)stripos($output, '</head>'), 0);
 		}
 	}
 
