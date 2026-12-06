@@ -1,6 +1,6 @@
 # ocn_seo
 
-Расширение «SEO» (Расширения → Расширения, тип «Другие») для OpenCart 4.1.0.4. SEO URL из названий (пустое поле заполняется транслитом при сохранении, пустые адреса готового каталога — одной кнопкой), XML-карта сайта и `robots.txt` по шаблону. Всё работает на событиях, ядро и шаблоны не меняются.
+Расширение «SEO» (Расширения → Расширения, тип «Другие») для OpenCart 4.1.0.4. SEO URL из названий (пустое поле заполняется транслитом при сохранении, пустые адреса готового каталога — одной кнопкой), XML-карта сайта, `robots.txt` по шаблону и мета-теги: canonical, номер страницы, noindex, Open Graph. Всё работает на событиях, ядро и шаблоны не меняются.
 
 ## Транслитерация
 
@@ -59,6 +59,17 @@
 
 По умолчанию закрыты `route=account/`, `route=checkout/`, поиск, сравнение, страница ошибки и параметры `search`, `tag`, `sort`, `order`, `limit`, `filter_*`; `Clean-param` для utm-меток, yclid, ysclid, gclid, fbclid, openstat и from; в конце — `Sitemap:`.
 
+## Мета-теги
+
+Событие `ocn_seo_meta_before` (`catalog/view/common/header/before` → `extension/ocn_seo/other/meta.before`) меняет данные шапки до вывода, `ocn_seo_meta_after` (`catalog/view/common/header/after` → `meta.after`) вставляет теги сразу после `<base>`. Шаблон шапки темы не меняется.
+
+| Что | Как |
+|---|---|
+| canonical | OpenCart ставит его товарам, категориям, производителям, акциям и блогу. Расширение заменяет или добавляет: главная — корень магазина (для языка по умолчанию) или адрес языка; информационная страница; статья блога; категория — с полным путём, даже если открыта по части пути; раздел блога — с `topic_id`, и так же его prev и next, где OpenCart раздел теряет |
+| Номер страницы | со второй страницы любого списка к title и description добавляется «— страница N» (`text_page` в `catalog/language/*/other/seo.php`) |
+| noindex | `<meta name="robots" content="noindex, follow"/>` и заголовок `X-Robots-Tag: noindex, follow`, если маршрут страницы или параметр в адресе есть в списках настроек. `*` в конце — совпадение по началу |
+| Open Graph | `og:type` (product у товара, article у статьи, иначе website), `og:site_name`, `og:title`, `og:description`, `og:url` (canonical), `og:image`, `og:locale` (из локали или кода языка: ru-ru — ru_RU), `twitter:card` (summary_large_image у товара и статьи с картинкой), `twitter:title`, `twitter:description`, `twitter:image`. Картинка — исходный файл товара, категории, производителя или статьи, иначе логотип магазина |
+
 ## Настройки
 
 Код `other_seo`:
@@ -74,6 +85,12 @@
 | `other_seo_sitemap_cache` | часов в кеше, 0 — без кеша |
 | `other_seo_robots_status` | robots.txt по шаблону |
 | `other_seo_robots` | шаблон robots.txt, пусто — по умолчанию |
+| `other_seo_canonical` | canonical там, где OpenCart его не ставит или ставит неверно |
+| `other_seo_pagination` | «— страница N» в title и description |
+| `other_seo_noindex` | noindex по спискам ниже |
+| `other_seo_noindex_routes` | маршруты через запятую: `product/search, product/compare, account/*, checkout/*, affiliate/*, information/gdpr*` |
+| `other_seo_noindex_params` | параметры адреса через запятую: `sort, order, limit, filter*, search, tag` |
+| `other_seo_og` | Open Graph и Twitter Card |
 
 Типы, части карты, шаблон robots.txt, события и настройки по умолчанию лежат в `system/config/seo.php`. Оттуда их берут расширение и сборка `ocn/re/build.php`, которая в русской сборке пишет те же строки в установочные SQL: расширение установлено и включено сразу.
 
@@ -92,7 +109,9 @@ ocn_seo.ocmod/
   catalog/controller/other/seo.php
   catalog/controller/other/sitemap.php
   catalog/controller/other/robots.php
+  catalog/controller/other/meta.php
   catalog/model/other/sitemap.php
+  catalog/language/{ru-ru,en-gb}/other/seo.php
 ```
 
 Архив для «Расширения → Установщик»: содержимое `ocn_seo.ocmod/` в zip с именем `ocn_seo.ocmod.zip`.
