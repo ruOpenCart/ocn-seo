@@ -211,11 +211,11 @@ $_['ocn_seo_events'][] = [
 
 $_['ocn_seo_events'][] = [
 	'code'        => 'ocn_seo_redirect',
-	'description' => 'Redirect table: an address that is not found leads to its new address.',
+	'description' => 'Redirect table: an address that is not found leads to its new address, or goes to the 404 log. Runs after the sitemap and robots.txt, which take their addresses first.',
 	'trigger'     => 'catalog/controller/error/not_found/before',
 	'action'      => 'extension/ocn_seo/other/redirect',
 	'status'      => 1,
-	'sort_order'  => 0
+	'sort_order'  => 10
 ];
 
 // SEO URL history: the keywords of an item before its form is saved and after; a changed one is
