@@ -45,6 +45,52 @@ class Url extends \Opencart\System\Engine\Model {
 	}
 
 	/**
+	 * Keywords of many values of a key in a language, or of all of them.
+	 *
+	 * @param string                  $key
+	 * @param ?array<int, string|int> $values null for all
+	 * @param int                     $language_id
+	 *
+	 * @return array<string, array<string, mixed>> keyword and sort_order by value
+	 */
+	public function getItemKeywords(string $key, ?array $values, int $language_id): array {
+		$sql = "SELECT `value`, `keyword`, `sort_order` FROM `" . DB_PREFIX . "seo_url` WHERE `key` = '" . $this->db->escape($key) . "' AND `store_id` = '" . (int)$this->config->get('config_store_id') . "' AND `language_id` = '" . (int)$language_id . "'";
+
+		if ($values !== null) {
+			if (!$values) {
+				return [];
+			}
+
+			$sql .= " AND `value` IN ('" . implode("', '", array_map(fn($value): string => $this->db->escape((string)$value), $values)) . "')";
+		}
+
+		$keywords = [];
+
+		foreach ($this->db->query($sql)->rows as $row) {
+			$keywords[(string)$row['value']] = ['keyword' => $row['keyword'], 'sort_order' => (int)$row['sort_order']];
+		}
+
+		return $keywords;
+	}
+
+	/**
+	 * Full paths of all categories: 27 gives 20_27.
+	 *
+	 * @return array<int, string>
+	 */
+	public function getCategoryPaths(): array {
+		$paths = [];
+
+		$query = $this->db->query("SELECT `category_id`, GROUP_CONCAT(`path_id` ORDER BY `level` SEPARATOR '_') AS `path` FROM `" . DB_PREFIX . "category_path` GROUP BY `category_id`");
+
+		foreach ($query->rows as $row) {
+			$paths[(int)$row['category_id']] = (string)$row['path'];
+		}
+
+		return $paths;
+	}
+
+	/**
 	 * Rows of the given keywords in the store, those of the language first.
 	 *
 	 * @param array<int, string> $keywords
@@ -73,6 +119,24 @@ class Url extends \Opencart\System\Engine\Model {
 		$query = $this->db->query("SELECT `key`, `value`, `keyword`, `language_id` FROM `" . DB_PREFIX . "ocn_seo_url_history` WHERE `keyword` IN ('" . implode("', '", array_map([$this->db, 'escape'], $keywords)) . "') AND `store_id` = '" . (int)$this->config->get('config_store_id') . "'");
 
 		return $query->rows;
+	}
+
+	/**
+	 * Actions other extensions registered for the address rules of the router, by type
+	 * (decode, rewrite), in their order.
+	 *
+	 * @return array<string, array<int, string>>
+	 */
+	public function getHooks(): array {
+		$hooks = ['decode' => [], 'rewrite' => []];
+
+		$query = $this->db->query("SELECT `trigger`, `action` FROM `" . DB_PREFIX . "event` WHERE `trigger` IN ('catalog/ocn_seo/url/decode', 'catalog/ocn_seo/url/rewrite') AND `status` = '1' ORDER BY `sort_order`, `event_id`");
+
+		foreach ($query->rows as $row) {
+			$hooks[basename((string)$row['trigger'])][] = (string)$row['action'];
+		}
+
+		return $hooks;
 	}
 
 	/**

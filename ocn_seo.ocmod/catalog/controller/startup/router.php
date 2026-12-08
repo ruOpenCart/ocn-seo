@@ -23,6 +23,18 @@ use Opencart\Extension\OcnSeo\System\Library\Fields;
  * Keys and routes it does not know (service pages, other extensions) are made into the
  * address as the core does it, from their keywords.
  *
+ * Address rules of other extensions: an event with the trigger catalog/ocn_seo/url/decode or
+ * catalog/ocn_seo/url/rewrite in oc_event (setting/event addEvent, as any event). The router
+ * reads the address before the events of the storefront are registered, so it calls these
+ * actions itself, as controllers, and takes what they return:
+ * - decode(array $parts, int $language_id): the parts of the path the router did not find
+ *   (/news/my-item gives ['news', 'my-item']); returns the parameters of the page with its
+ *   route (['route' => 'extension/news/news.info', 'news_id' => '5']) or [] if the address
+ *   is not its own;
+ * - rewrite(string $route, array $query, int $language_id): a link whose route has neither a
+ *   case here nor an SEO URL; returns ['path' => 'news/my-item', 'query' => the parameters
+ *   left for the query string] or [] if the link is not its own. 'leaf' => true gives it the
+ *   .html suffix of the settings. *
  * @package Opencart\Catalog\Controller\Extension\OcnSeo\Startup
  */
 class Router extends \Opencart\System\Engine\Controller {
@@ -44,24 +56,37 @@ class Router extends \Opencart\System\Engine\Controller {
 	private array $languages = [];
 
 	/**
+	 * The caches below are shared by the instance that builds the links and the one an event
+	 * calls to read the keywords of a list of products ahead.
+	 *
 	 * @var array<int, array<string, array<string, mixed>>> keywords of routes and other keys by language
 	 */
-	private array $keywords = [];
+	private static array $keywords = [];
 
 	/**
 	 * @var array<string, array<string, mixed>> keywords of items by language, key and value
 	 */
-	private array $items = [];
+	private static array $items = [];
 
 	/**
-	 * @var array<int, string> full paths of categories
+	 * @var array<int, bool> languages whose category keywords are all read
 	 */
-	private array $paths = [];
+	private static array $categories = [];
+
+	/**
+	 * @var ?array<int, string> full paths of all categories, read at once
+	 */
+	private static ?array $paths = null;
 
 	/**
 	 * @var array<string, string> keywords before a product by language and product
 	 */
-	private array $prefixes = [];
+	private static array $prefixes = [];
+
+	/**
+	 * @var ?array<string, array<int, string>> actions of other extensions for decode and rewrite
+	 */
+	private static ?array $hooks = null;
 
 	/**
 	 * @var array<string, string> values read from the address path, as they are
@@ -228,6 +253,23 @@ class Router extends \Opencart\System\Engine\Controller {
 			}
 
 			if (!$found) {
+				// The rest of the path may be the address of another extension.
+				$language_id = (int)($this->languages[$params['language'] ?? '']['language_id'] ?? $this->config->get('config_language_id'));
+
+				foreach ($this->getHooks('decode') as $action) {
+					$result = $this->load->controller($action, array_slice($parts, $position), $language_id);
+
+					if (is_array($result) && $result) {
+						foreach ($result as $key => $value) {
+							if (is_scalar($value)) {
+								$params[(string)$key] = (string)$value;
+							}
+						}
+
+						return $params;
+					}
+				}
+
 				return null;
 			}
 		}
@@ -253,7 +295,9 @@ class Router extends \Opencart\System\Engine\Controller {
 
 		$route = (string)$this->request->get['route'];
 
-		if ($route == $this->config->get('action_error') || str_starts_with($route, 'api/') || str_starts_with($route, 'extension/')) {
+		// Routes of extensions without an address of their own keep route= in their link and
+		// stay as they are below.
+		if ($route == $this->config->get('action_error') || str_starts_with($route, 'api/')) {
 			return;
 		}
 
@@ -428,6 +472,23 @@ class Router extends \Opencart\System\Engine\Controller {
 			}
 		}
 
+		// Routes of other extensions with their own rules.
+		if (!$done && $route !== '') {
+			foreach ($this->getHooks('rewrite') as $action) {
+				$result = $this->load->controller($action, $route, $query, $language_id);
+
+				if (is_array($result) && isset($result['path']) && trim((string)$result['path'], '/') !== '') {
+					$segments[] = trim((string)$result['path'], '/');
+
+					$query = is_array($result['query'] ?? null) ? $result['query'] : [];
+					$leaf = !empty($result['leaf']);
+					$done = true;
+
+					break;
+				}
+			}
+		}
+
 		if ($done) {
 			foreach ($query as $key => $value) {
 				if (is_scalar($value) && !isset(self::ITEMS[$key]) && $key != 'language') {
@@ -472,6 +533,79 @@ class Router extends \Opencart\System\Engine\Controller {
 	}
 
 	/**
+	 * Event after a list of products is read: the keywords of their links in one query, and in
+	 * the category mode their main categories, instead of a query or three for each link.
+	 *
+	 * catalog/model/catalog/product.getProducts/after, .getRelated/after, .getSpecials/after
+	 *
+	 * @param string            $route
+	 * @param array<int, mixed> $args
+	 * @param mixed             $output
+	 *
+	 * @return void
+	 */
+	public function prefetch(string &$route, array &$args, &$output): void {
+		if (!is_array($output) || !$output || !$this->config->get('config_seo_url') || !$this->config->get('other_seo_status') || !$this->config->get('other_seo_router')) {
+			return;
+		}
+
+		$this->load->model('extension/ocn_seo/other/url');
+
+		$language_id = (int)$this->config->get('config_language_id');
+
+		$product_ids = [];
+
+		foreach ($output as $product) {
+			if (is_array($product) && !empty($product['product_id']) && !isset(self::$items[$language_id . ':product_id=' . (int)$product['product_id']])) {
+				$product_ids[(int)$product['product_id']] = $product;
+			}
+		}
+
+		if (!$product_ids) {
+			return;
+		}
+
+		$keywords = $this->model_extension_ocn_seo_other_url->getItemKeywords('product_id', array_keys($product_ids), $language_id);
+
+		foreach (array_keys($product_ids) as $product_id) {
+			self::$items[$language_id . ':product_id=' . $product_id] = $keywords[(string)$product_id] ?? [];
+		}
+
+		$mode = (string)$this->config->get('other_seo_url_product');
+
+		if ($mode == 'category') {
+			$main = (new Fields($this->db, $this->cache))->getMainCategoryIds(array_keys($product_ids), (int)$this->config->get('config_store_id'));
+
+			foreach ($main as $product_id => $category_id) {
+				self::$prefixes[$language_id . ':' . $product_id] = $category_id ? $this->getItemKeyword('path', $this->getCategoryPath($category_id), $language_id) : '';
+			}
+		} elseif ($mode == 'manufacturer') {
+			foreach ($product_ids as $product_id => $product) {
+				if (isset($product['manufacturer_id'])) {
+					self::$prefixes[$language_id . ':' . $product_id] = $this->getItemKeyword('manufacturer_id', (string)(int)$product['manufacturer_id'], $language_id);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Actions of other extensions for the address rules, read once.
+	 *
+	 * @param string $type decode or rewrite
+	 *
+	 * @return array<int, string>
+	 */
+	private function getHooks(string $type): array {
+		if (self::$hooks === null) {
+			$this->load->model('extension/ocn_seo/other/url');
+
+			self::$hooks = $this->model_extension_ocn_seo_other_url->getHooks();
+		}
+
+		return self::$hooks[$type] ?? [];
+	}
+
+	/**
 	 * Keyword of a route, a language or a key of another extension.
 	 *
 	 * @param string $key
@@ -481,11 +615,11 @@ class Router extends \Opencart\System\Engine\Controller {
 	 * @return ?array<string, mixed> keyword and sort_order
 	 */
 	private function getKeyword(string $key, string $value, int $language_id): ?array {
-		if (!isset($this->keywords[$language_id])) {
-			$this->keywords[$language_id] = $this->model_extension_ocn_seo_other_url->getKeywords(array_keys(self::ITEMS), $language_id);
+		if (!isset(self::$keywords[$language_id])) {
+			self::$keywords[$language_id] = $this->model_extension_ocn_seo_other_url->getKeywords(array_keys(self::ITEMS), $language_id);
 		}
 
-		return $this->keywords[$language_id][$key . '=' . $value] ?? null;
+		return self::$keywords[$language_id][$key . '=' . $value] ?? null;
 	}
 
 	/**
@@ -502,13 +636,22 @@ class Router extends \Opencart\System\Engine\Controller {
 			return '';
 		}
 
-		$index = $language_id . ':' . $key . '=' . $value;
+		// Categories go to the menu all at once: their keywords are read in one query.
+		if ($key == 'path' && !isset(self::$categories[$language_id])) {
+			foreach ($this->model_extension_ocn_seo_other_url->getItemKeywords('path', null, $language_id) as $path => $keyword) {
+				self::$items[$language_id . ':path=' . $path] = $keyword;
+			}
 
-		if (!isset($this->items[$index])) {
-			$this->items[$index] = $this->model_extension_ocn_seo_other_url->getKeyword($key, $value, $language_id);
+			self::$categories[$language_id] = true;
 		}
 
-		return (string)($this->items[$index]['keyword'] ?? '');
+		$index = $language_id . ':' . $key . '=' . $value;
+
+		if (!isset(self::$items[$index])) {
+			self::$items[$index] = $key == 'path' ? [] : $this->model_extension_ocn_seo_other_url->getKeyword($key, $value, $language_id);
+		}
+
+		return (string)(self::$items[$index]['keyword'] ?? '');
 	}
 
 	/**
@@ -528,19 +671,19 @@ class Router extends \Opencart\System\Engine\Controller {
 
 		$index = $language_id . ':' . $product_id;
 
-		if (!isset($this->prefixes[$index])) {
+		if (!isset(self::$prefixes[$index])) {
 			if ($mode == 'category') {
 				$category_id = (new Fields($this->db, $this->cache))->getMainCategoryId($product_id, (int)$this->config->get('config_store_id'));
 
-				$this->prefixes[$index] = $category_id ? $this->getItemKeyword('path', $this->getCategoryPath($category_id), $language_id) : '';
+				self::$prefixes[$index] = $category_id ? $this->getItemKeyword('path', $this->getCategoryPath($category_id), $language_id) : '';
 			} else {
 				$manufacturer_id = $this->model_extension_ocn_seo_other_url->getManufacturerId($product_id);
 
-				$this->prefixes[$index] = $this->getItemKeyword('manufacturer_id', (string)$manufacturer_id, $language_id);
+				self::$prefixes[$index] = $this->getItemKeyword('manufacturer_id', (string)$manufacturer_id, $language_id);
 			}
 		}
 
-		return $this->prefixes[$index];
+		return self::$prefixes[$index];
 	}
 
 	/**
@@ -555,11 +698,12 @@ class Router extends \Opencart\System\Engine\Controller {
 			return '';
 		}
 
-		if (!isset($this->paths[$category_id])) {
-			$this->paths[$category_id] = $this->model_extension_ocn_seo_other_url->getCategoryPath($category_id);
+		// All paths in one query: the menu has links to all categories.
+		if (self::$paths === null) {
+			self::$paths = $this->model_extension_ocn_seo_other_url->getCategoryPaths();
 		}
 
-		return $this->paths[$category_id];
+		return self::$paths[$category_id] ?? '';
 	}
 
 	/**

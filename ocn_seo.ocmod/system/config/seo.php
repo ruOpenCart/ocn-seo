@@ -218,6 +218,21 @@ $_['ocn_seo_events'][] = [
 	'sort_order'  => 10
 ];
 
+// Lists of products (catalog/product.getProducts and others): the keywords of their links are
+// read ahead in one query.
+foreach (['getProducts', 'getRelated', 'getSpecials'] as $method) {
+	$_['ocn_seo_events'][] = [
+		'code'        => 'ocn_seo_prefetch_' . strtolower(substr($method, 3)),
+		'description' => 'Reads the SEO URLs of a list of products in one query for the router.',
+		'trigger'     => 'catalog/model/catalog/product.' . $method . '/after',
+		'action'      => 'extension/ocn_seo/startup/router.prefetch',
+		'status'      => 1,
+		'sort_order'  => 0
+	];
+}
+
+unset($method);
+
 // SEO URL history: the keywords of an item before its form is saved and after; a changed one is
 // kept for the router. The triggers match every save and delete, the action takes the items.
 foreach (['before' => 'save/before', 'after' => 'save/after', 'delete' => 'delete/after'] as $code => $trigger) {

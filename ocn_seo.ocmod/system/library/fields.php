@@ -190,19 +190,56 @@ final class Fields {
 	 * @return int
 	 */
 	public function getMainCategoryId(int $product_id, int $store_id): int {
-		$query = $this->db->query("SELECT `p2c`.`category_id`, MAX(`cp`.`level`) AS `level` FROM `" . DB_PREFIX . "product_to_category` `p2c` INNER JOIN `" . DB_PREFIX . "category` `c` ON (`c`.`category_id` = `p2c`.`category_id`) INNER JOIN `" . DB_PREFIX . "category_to_store` `c2s` ON (`c2s`.`category_id` = `p2c`.`category_id`) INNER JOIN `" . DB_PREFIX . "category_path` `cp` ON (`cp`.`category_id` = `p2c`.`category_id`) WHERE `p2c`.`product_id` = '" . (int)$product_id . "' AND `c`.`status` = '1' AND `c2s`.`store_id` = '" . (int)$store_id . "' GROUP BY `p2c`.`category_id` ORDER BY `level` DESC, `p2c`.`category_id`");
+		return $this->getMainCategoryIds([$product_id], $store_id)[$product_id] ?? 0;
+	}
 
-		if (!$query->num_rows) {
-			return 0;
+	/**
+	 * Main categories of products, two queries for all of them.
+	 *
+	 * @param array<int, int> $product_ids
+	 * @param int             $store_id
+	 *
+	 * @return array<int, int> category by product, 0 for a product without an enabled category
+	 */
+	public function getMainCategoryIds(array $product_ids, int $store_id): array {
+		$product_ids = array_values(array_unique(array_filter(array_map('intval', $product_ids))));
+
+		if (!$product_ids) {
+			return [];
 		}
 
-		$main_category_id = $this->getItem('product', $product_id)['main_category_id'];
+		$categories = [];
 
-		if ($main_category_id && in_array($main_category_id, array_map('intval', array_column($query->rows, 'category_id')), true)) {
-			return $main_category_id;
+		// Deepest first.
+		$query = $this->db->query("SELECT `p2c`.`product_id`, `p2c`.`category_id`, MAX(`cp`.`level`) AS `level` FROM `" . DB_PREFIX . "product_to_category` `p2c` INNER JOIN `" . DB_PREFIX . "category` `c` ON (`c`.`category_id` = `p2c`.`category_id`) INNER JOIN `" . DB_PREFIX . "category_to_store` `c2s` ON (`c2s`.`category_id` = `p2c`.`category_id`) INNER JOIN `" . DB_PREFIX . "category_path` `cp` ON (`cp`.`category_id` = `p2c`.`category_id`) WHERE `p2c`.`product_id` IN (" . implode(',', $product_ids) . ") AND `c`.`status` = '1' AND `c2s`.`store_id` = '" . (int)$store_id . "' GROUP BY `p2c`.`product_id`, `p2c`.`category_id` ORDER BY `p2c`.`product_id`, `level` DESC, `p2c`.`category_id`");
+
+		foreach ($query->rows as $row) {
+			$categories[(int)$row['product_id']][] = (int)$row['category_id'];
 		}
 
-		return (int)$query->row['category_id'];
+		$main = [];
+
+		if ($categories) {
+			$query = $this->db->query("SELECT `item_id`, `main_category_id` FROM `" . DB_PREFIX . "ocn_seo_item` WHERE `type` = 'product' AND `item_id` IN (" . implode(',', array_keys($categories)) . ")");
+
+			foreach ($query->rows as $row) {
+				$main[(int)$row['item_id']] = (int)$row['main_category_id'];
+			}
+		}
+
+		$result = [];
+
+		foreach ($product_ids as $product_id) {
+			if (!isset($categories[$product_id])) {
+				$result[$product_id] = 0;
+			} elseif (!empty($main[$product_id]) && in_array($main[$product_id], $categories[$product_id], true)) {
+				$result[$product_id] = $main[$product_id];
+			} else {
+				$result[$product_id] = $categories[$product_id][0];
+			}
+		}
+
+		return $result;
 	}
 
 	/**
