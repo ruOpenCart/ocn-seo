@@ -63,6 +63,19 @@ class Url extends \Opencart\System\Engine\Model {
 	}
 
 	/**
+	 * Keywords the items of the store had before.
+	 *
+	 * @param array<int, string> $keywords
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function getHistoryByKeywords(array $keywords): array {
+		$query = $this->db->query("SELECT `key`, `value`, `keyword`, `language_id` FROM `" . DB_PREFIX . "ocn_seo_url_history` WHERE `keyword` IN ('" . implode("', '", array_map([$this->db, 'escape'], $keywords)) . "') AND `store_id` = '" . (int)$this->config->get('config_store_id') . "'");
+
+		return $query->rows;
+	}
+
+	/**
 	 * Full path of a category: 27 gives 20_27.
 	 *
 	 * @param int $category_id

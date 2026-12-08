@@ -2,6 +2,7 @@
 namespace Opencart\Catalog\Controller\Extension\OcnSeo\Startup;
 
 require_once DIR_EXTENSION . 'ocn_seo/system/library/fields.php';
+require_once DIR_EXTENSION . 'ocn_seo/system/library/redirect.php';
 
 use Opencart\Extension\OcnSeo\System\Library\Fields;
 
@@ -16,7 +17,9 @@ use Opencart\Extension\OcnSeo\System\Library\Fields;
  * - the default language without a prefix, the others with theirs: /en-gb/desktops;
  * - .html at the end of products, information pages and articles, / at the end of the rest;
  * - one address for a page: page=1, the category of a product, the topic of an article are
- *   left out; a GET request to another address of the page gets 301 to it.
+ *   left out; a GET request to another address of the page gets 301 to it;
+ * - an SEO URL an item had before (it was changed in the form) still opens it, and the
+ *   301 leads to the current one.
  * Keys and routes it does not know (service pages, other extensions) are made into the
  * address as the core does it, from their keywords.
  *
@@ -176,6 +179,21 @@ class Router extends \Opencart\System\Engine\Controller {
 			// Rows of the current language come first.
 			if (!isset($rows[$keyword])) {
 				$rows[$keyword] = $row;
+			}
+		}
+
+		// Keywords the items had before, where no item has them now.
+		$missing = array_values(array_filter(array_unique($candidates), fn(string $candidate): bool => !isset($rows[mb_strtolower($candidate)])));
+
+		if ($missing && $this->config->get('other_seo_url_history')) {
+			\Opencart\Extension\OcnSeo\System\Library\Redirect::install($this->db, $this->cache);
+
+			foreach ($this->model_extension_ocn_seo_other_url->getHistoryByKeywords($missing) as $row) {
+				$keyword = mb_strtolower((string)$row['keyword']);
+
+				if (!isset($rows[$keyword])) {
+					$rows[$keyword] = $row;
+				}
 			}
 		}
 

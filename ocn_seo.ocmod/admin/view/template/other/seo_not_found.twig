@@ -1,0 +1,34 @@
+<div class="table-responsive">
+  <table class="table table-bordered table-hover">
+    <thead>
+      <tr>
+        <td class="text-center" style="width: 1px;"><input type="checkbox" onclick="$('#not-found-list .not-found-selected').prop('checked', $(this).prop('checked'));" class="form-check-input"/></td>
+        <td>{{ column_url }}</td>
+        <td class="text-end"><a href="{{ sort_hits }}"{% if sort == 'hits' %} class="desc"{% endif %}>{{ column_hits }}</a></td>
+        <td><a href="{{ sort_date_last }}"{% if sort == 'date_last' %} class="desc"{% endif %}>{{ column_date_last }}</a></td>
+        <td>{{ column_referer }}</td>
+        <td class="text-end">{{ column_action }}</td>
+      </tr>
+    </thead>
+    <tbody>
+      {% for not_found in not_founds %}
+        <tr>
+          <td class="text-center"><input type="checkbox" value="{{ not_found.not_found_id }}" class="form-check-input not-found-selected"/></td>
+          <td class="text-break"><a href="{{ not_found.href }}" target="_blank" rel="noopener" class="not-found-url">{{ not_found.url }}</a></td>
+          <td class="text-end">{{ not_found.hits }}</td>
+          <td>{{ not_found.date_last }}</td>
+          <td class="text-break">{% if not_found.referer_link %}<a href="{{ not_found.referer }}" target="_blank" rel="noopener noreferrer" title="{{ not_found.referer }}">{{ not_found.referer_text }}</a>{% else %}{{ not_found.referer_text }}{% endif %}</td>
+          <td class="text-end text-nowrap"><button type="button" title="{{ button_redirect_create }}" class="btn btn-primary btn-sm not-found-redirect"><i class="fa-solid fa-share"></i></button></td>
+        </tr>
+      {% else %}
+        <tr>
+          <td colspan="6" class="text-center">{{ text_no_results }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="row">
+  <div class="col-sm-6 text-start">{{ pagination }}</div>
+  <div class="col-sm-6 text-end">{{ results }}</div>
+</div>

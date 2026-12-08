@@ -111,6 +111,92 @@ class Redirect extends \Opencart\System\Engine\Model {
 	}
 
 	/**
+	 * Addresses of the 404 log.
+	 *
+	 * @param array<string, mixed> $data filter, sort (hits or date_last), start, limit
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function getNotFounds(array $data = []): array {
+		$sort = ($data['sort'] ?? '') == 'date_last' ? "`date_last` DESC, `hits` DESC" : "`hits` DESC, `date_last` DESC";
+
+		$sql = "SELECT * FROM `" . DB_PREFIX . "ocn_seo_not_found`" . $this->getNotFoundWhere($data) . " ORDER BY " . $sort;
+
+		if (isset($data['start']) || isset($data['limit'])) {
+			$sql .= " LIMIT " . max(0, (int)($data['start'] ?? 0)) . "," . max(1, (int)($data['limit'] ?? 20));
+		}
+
+		return $this->db->query($sql)->rows;
+	}
+
+	/**
+	 * Get Total Not Founds
+	 *
+	 * @param array<string, mixed> $data filter
+	 *
+	 * @return int
+	 */
+	public function getTotalNotFounds(array $data = []): int {
+		return (int)$this->db->query("SELECT COUNT(*) AS `total` FROM `" . DB_PREFIX . "ocn_seo_not_found`" . $this->getNotFoundWhere($data))->row['total'];
+	}
+
+	/**
+	 * Delete Not Found
+	 *
+	 * @param int $not_found_id
+	 *
+	 * @return void
+	 */
+	public function deleteNotFound(int $not_found_id): void {
+		$this->db->query("DELETE FROM `" . DB_PREFIX . "ocn_seo_not_found` WHERE `not_found_id` = '" . (int)$not_found_id . "'");
+	}
+
+	/**
+	 * Clear Not Found
+	 *
+	 * @return void
+	 */
+	public function clearNotFound(): void {
+		$this->db->query("TRUNCATE TABLE `" . DB_PREFIX . "ocn_seo_not_found`");
+	}
+
+	/**
+	 * Addresses of the log a redirect now takes: its path, or all that start so for a * rule.
+	 *
+	 * @param string $from_url
+	 *
+	 * @return void
+	 */
+	public function deleteNotFoundByFrom(string $from_url): void {
+		if (str_ends_with($from_url, '*')) {
+			$prefix = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], mb_substr($from_url, 0, -1));
+
+			$this->db->query("DELETE FROM `" . DB_PREFIX . "ocn_seo_not_found` WHERE `url` LIKE '" . $this->db->escape($prefix) . "%'");
+		} else {
+			$path = explode('?', $from_url, 2)[0];
+
+			$this->db->query("DELETE FROM `" . DB_PREFIX . "ocn_seo_not_found` WHERE `url` IN ('" . $this->db->escape($path) . "', '" . $this->db->escape(str_ends_with($path, '/') ? rtrim($path, '/') : $path . '/') . "')");
+		}
+	}
+
+	/**
+	 * Filter of the log by a part of the address.
+	 *
+	 * @param array<string, mixed> $data
+	 *
+	 * @return string
+	 */
+	private function getNotFoundWhere(array $data): string {
+		$filter = trim((string)($data['filter'] ?? ''));
+
+		if ($filter === '') {
+			return '';
+		}
+
+		return " WHERE `url` LIKE '" . $this->db->escape('%' . str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $filter) . '%') . "'";
+	}
+
+	/**
 	 * Filter by a part of the old or the new address.
 	 *
 	 * @param array<string, mixed> $data

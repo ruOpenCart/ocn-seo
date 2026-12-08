@@ -218,6 +218,21 @@ $_['ocn_seo_events'][] = [
 	'sort_order'  => 0
 ];
 
+// SEO URL history: the keywords of an item before its form is saved and after; a changed one is
+// kept for the router. The triggers match every save and delete, the action takes the items.
+foreach (['before' => 'save/before', 'after' => 'save/after', 'delete' => 'delete/after'] as $code => $trigger) {
+	$_['ocn_seo_events'][] = [
+		'code'        => 'ocn_seo_history_' . $code,
+		'description' => 'SEO URL history: keeps the keyword an item had before it was changed.',
+		'trigger'     => 'admin/controller/*.' . $trigger,
+		'action'      => 'extension/ocn_seo/other/history.' . $code,
+		'status'      => 1,
+		'sort_order'  => 0
+	];
+}
+
+unset($code, $trigger);
+
 // SEO URL router: from the startup table of OpenCart, after the core has read the address.
 $_['ocn_seo_startups'] = [
 	[
@@ -286,7 +301,7 @@ Sitemap: {sitemap}
 // fields: SEO fields in the admin forms and on the storefront; product_breadcrumbs: by the main category.
 // router: the SEO URL router; url_product: short, category or manufacturer; url_language: the default
 // language without a prefix; url_suffix: '' or .html; url_slash: / at the end; url_redirect: 301.
-// redirect: the redirect table.
+// redirect: the redirect table; not_found: the 404 log; url_history: old SEO URLs lead to the new ones.
 $_['ocn_seo_settings'] = [
 	'other_seo_status'         => '1',
 	'other_seo_autofill'       => '1',
@@ -312,5 +327,7 @@ $_['ocn_seo_settings'] = [
 	'other_seo_url_suffix'     => '',
 	'other_seo_url_slash'      => '0',
 	'other_seo_url_redirect'   => '1',
-	'other_seo_redirect'       => '1'
+	'other_seo_redirect'       => '1',
+	'other_seo_not_found'      => '1',
+	'other_seo_url_history'    => '1'
 ];

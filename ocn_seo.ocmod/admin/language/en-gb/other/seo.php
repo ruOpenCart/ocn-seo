@@ -47,6 +47,9 @@ $_['text_redirect_saved']  = 'Redirect saved.';
 $_['text_redirect_deleted'] = 'Redirects deleted.';
 $_['text_imported']        = 'Added: %s, updated: %s.';
 $_['text_import_skipped']  = 'Lines without an old or a new address skipped: %s.';
+$_['text_not_found']       = '404 log';
+$_['text_not_found_info']  = 'Addresses of the store where no page was found, and how many times they were opened: by visitors, search robots, links of other sites. Referrer is the last source of a visit: if it is a page of the store itself, there is a broken link on it. The button of a row takes the address to the redirect form on the Redirects tab; a saved redirect takes the address out of the log. The log keeps 90 days and at most 10 000 addresses, without query parameters.';
+$_['text_not_found_deleted'] = 'Log updated.';
 
 // Column
 $_['column_entity']        = 'Items';
@@ -56,6 +59,9 @@ $_['column_to']            = 'New address';
 $_['column_code']          = 'Code';
 $_['column_hits']          = 'Hits';
 $_['column_date_used']     = 'Last hit';
+$_['column_url']           = 'Address';
+$_['column_date_last']     = 'Last time';
+$_['column_referer']       = 'Referrer';
 
 // Entry
 $_['entry_status']         = 'Status';
@@ -93,6 +99,9 @@ $_['entry_redirect_to']    = 'New address';
 $_['entry_redirect_code']  = 'Response code';
 $_['entry_redirect_status'] = 'Enabled';
 $_['entry_redirect_filter'] = 'Part of the old or the new address';
+$_['entry_not_found']      = 'Keep the log';
+$_['entry_not_found_filter'] = 'Part of the address';
+$_['entry_url_history']    = 'Old SEO URLs';
 
 // Help
 $_['help_autofill']        = 'An empty SEO URL field in the form of a product, category, manufacturer, information page, article or blog topic is filled from the name when the form is saved. A filled field stays as it is.';
@@ -124,6 +133,8 @@ $_['help_url_redirect']    = 'A page opened by another address (index.php?route=
 $_['help_redirect']        = 'Turn it off to stop the table without deleting it.';
 $_['help_redirect_code']   = '301: the address changed for good, search engines move the page weight to the new one. 302: for a while.';
 $_['help_redirect_import'] = 'Lines «old address;new address;code», a CSV of Excel or LibreOffice; the separator is ; , a tab or a comma. The code is 301 or 302, 301 by default. An old address already in the table gets the new one. The export file can be opened in a spreadsheet, edited and pasted here.';
+$_['help_not_found']       = 'One database write for each page not found.';
+$_['help_url_history']     = 'When the SEO URL changes in the form of a product, category, manufacturer, information page or blog, the old one is kept: an address with it opens the same page and is redirected to the new one with 301 (while «301 to the main address» is on). A category takes its subcategories along. Works with the SEO URL router.';
 
 // Button
 $_['button_generate']      = 'Fill empty';
@@ -133,6 +144,8 @@ $_['button_redirect_save'] = 'Save redirect';
 $_['button_redirect_delete'] = 'Delete selected';
 $_['button_redirect_import'] = 'Import';
 $_['button_redirect_export'] = 'Download CSV';
+$_['button_redirect_create'] = 'Create redirect';
+$_['button_not_found_clear'] = 'Clear the log';
 
 // Error
 $_['error_permission']     = 'Warning: You do not have permission to modify the SEO settings!';

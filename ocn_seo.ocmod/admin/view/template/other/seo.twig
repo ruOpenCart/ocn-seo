@@ -24,6 +24,7 @@
           <li class="nav-item"><a href="#tab-general" data-bs-toggle="tab" class="nav-link active">{{ text_general }}</a></li>
           <li class="nav-item"><a href="#tab-url" data-bs-toggle="tab" class="nav-link">{{ text_url }}</a></li>
           <li class="nav-item"><a href="#tab-redirect" data-bs-toggle="tab" class="nav-link">{{ text_redirect }}</a></li>
+          <li class="nav-item"><a href="#tab-not-found" data-bs-toggle="tab" class="nav-link">{{ text_not_found }}</a></li>
           <li class="nav-item"><a href="#tab-generate" data-bs-toggle="tab" class="nav-link">{{ text_generate }}</a></li>
           <li class="nav-item"><a href="#tab-meta" data-bs-toggle="tab" class="nav-link">{{ text_meta }}</a></li>
           <li class="nav-item"><a href="#tab-sitemap" data-bs-toggle="tab" class="nav-link">{{ text_sitemap }}</a></li>
@@ -146,6 +147,16 @@
                 <div class="form-text">{{ help_url_redirect }}</div>
               </div>
             </div>
+            <div class="row mb-3">
+              <label for="input-url-history" class="col-sm-2 col-form-label">{{ entry_url_history }}</label>
+              <div class="col-sm-10">
+                <div class="form-check form-switch form-switch-lg">
+                  <input type="hidden" name="other_seo_url_history" value="0"/>
+                  <input type="checkbox" name="other_seo_url_history" value="1" id="input-url-history" class="form-check-input"{% if other_seo_url_history %} checked{% endif %}/>
+                </div>
+                <div class="form-text">{{ help_url_history }}</div>
+              </div>
+            </div>
           </div>
           <div id="tab-redirect" class="tab-pane">
             <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> {{ text_redirect_info }}</div>
@@ -221,6 +232,28 @@
                 <button type="button" id="button-redirect-import" class="btn btn-primary"><i class="fa-solid fa-upload"></i> {{ button_redirect_import }}</button>
               </div>
             </fieldset>
+          </div>
+          <div id="tab-not-found" class="tab-pane">
+            <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> {{ text_not_found_info }}</div>
+            <div class="row mb-3">
+              <label for="input-not-found" class="col-sm-2 col-form-label">{{ entry_not_found }}</label>
+              <div class="col-sm-10">
+                <div class="form-check form-switch form-switch-lg">
+                  <input type="hidden" name="other_seo_not_found" value="0"/>
+                  <input type="checkbox" name="other_seo_not_found" value="1" id="input-not-found" class="form-check-input"{% if other_seo_not_found %} checked{% endif %}/>
+                </div>
+                <div class="form-text">{{ help_not_found }}</div>
+              </div>
+            </div>
+            <div class="input-group mb-3">
+              <input type="text" id="input-not-found-filter" placeholder="{{ entry_not_found_filter }}" class="form-control"/>
+              <button type="button" id="button-not-found-filter" class="btn btn-light"><i class="fa-solid fa-filter"></i> {{ button_filter }}</button>
+            </div>
+            <div id="not-found-list">{{ not_found_list }}</div>
+            <div class="text-end mb-3">
+              <button type="button" id="button-not-found-clear" class="btn btn-outline-danger"><i class="fa-solid fa-eraser"></i> {{ button_not_found_clear }}</button>
+              <button type="button" id="button-not-found-delete" class="btn btn-danger"><i class="fa-regular fa-trash-can"></i> {{ button_redirect_delete }}</button>
+            </div>
           </div>
           <div id="tab-generate" class="tab-pane">
             <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> {{ text_generate_info }}</div>
@@ -551,6 +584,7 @@ $('#button-generate').on('click', function() {
                 if (json['success']) {
                     reset();
                     load();
+                    loadLog();
                 }
             },
             error: function(xhr, ajaxOptions, thrownError) {
@@ -611,6 +645,84 @@ $('#button-generate').on('click', function() {
         });
     });
 
+    // 404 log.
+    var log = {filter: '', sort: 'hits'};
+
+    var loadLog = function(url) {
+        $('#not-found-list').load(url || (base + '&action=log&sort=' + log.sort + '&filter=' + encodeURIComponent(log.filter)));
+    };
+
+    $('#not-found-list').on('click', '.pagination a, thead a', function(e) {
+        e.preventDefault();
+
+        var sort = /[?&]sort=([a-z_]+)/.exec(this.href);
+
+        if (sort) {
+            log.sort = sort[1];
+        }
+
+        loadLog(this.href);
+    });
+
+    $('#button-not-found-filter').on('click', function() {
+        log.filter = $('#input-not-found-filter').val();
+
+        loadLog();
+    });
+
+    $('#input-not-found-filter').on('keydown', function(e) {
+        if (e.key == 'Enter') {
+            e.preventDefault();
+
+            $('#button-not-found-filter').trigger('click');
+        }
+    });
+
+    // The address goes to the redirect form, the new address is to be filled.
+    $('#not-found-list').on('click', '.not-found-redirect', function() {
+        reset();
+
+        $('#input-redirect-from').val($(this).closest('tr').find('.not-found-url').text());
+
+        bootstrap.Tab.getOrCreateInstance(document.querySelector('a[href="#tab-redirect"]')).show();
+
+        document.getElementById('redirect-form').scrollIntoView({behavior: 'smooth'});
+
+        $('#input-redirect-to').trigger('focus');
+    });
+
+    var deleteLog = function(url, data) {
+        $.ajax({
+            url: url,
+            type: 'post',
+            dataType: 'json',
+            data: data,
+            success: function(json) {
+                notify(json);
+
+                if (json['success']) {
+                    loadLog();
+                }
+            }
+        });
+    };
+
+    $('#button-not-found-delete').on('click', function() {
+        var selected = $('#not-found-list .not-found-selected:checked').map(function() {
+            return this.value;
+        }).get();
+
+        if (selected.length && confirm('{{ text_confirm }}')) {
+            deleteLog(base + '&action=logDelete', {selected: selected});
+        }
+    });
+
+    $('#button-not-found-clear').on('click', function() {
+        if (confirm('{{ text_confirm }}')) {
+            deleteLog(base + '&action=logDelete&all=1', {});
+        }
+    });
+
     $('#button-redirect-import').on('click', function() {
         var button = this;
 
@@ -632,6 +744,7 @@ $('#button-generate').on('click', function() {
                     $('#input-redirect-import').val('');
 
                     load();
+                    loadLog();
                 }
             }
         });

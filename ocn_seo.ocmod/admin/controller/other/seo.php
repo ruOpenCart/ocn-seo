@@ -132,6 +132,9 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$data['missing_list'] = $this->getMissingList();
 		$data['redirect_list'] = $this->load->controller('extension/ocn_seo/other/redirect.getList');
 		$data['other_seo_redirect'] = $this->config->get('other_seo_redirect');
+		$data['not_found_list'] = $this->load->controller('extension/ocn_seo/other/redirect.getLog');
+		$data['other_seo_not_found'] = $this->config->get('other_seo_not_found');
+		$data['other_seo_url_history'] = $this->config->get('other_seo_url_history');
 
 		$data['header'] = $this->load->controller('common/header');
 		$data['column_left'] = $this->load->controller('common/column_left');
@@ -189,7 +192,9 @@ class Seo extends \Opencart\System\Engine\Controller {
 				'other_seo_url_suffix'     => ($this->request->post['other_seo_url_suffix'] ?? '') == '.html' ? '.html' : '',
 				'other_seo_url_slash'      => !empty($this->request->post['other_seo_url_slash']) ? '1' : '0',
 				'other_seo_url_redirect'   => !empty($this->request->post['other_seo_url_redirect']) ? '1' : '0',
-				'other_seo_redirect'       => !empty($this->request->post['other_seo_redirect']) ? '1' : '0'
+				'other_seo_redirect'       => !empty($this->request->post['other_seo_redirect']) ? '1' : '0',
+				'other_seo_not_found'      => !empty($this->request->post['other_seo_not_found']) ? '1' : '0',
+				'other_seo_url_history'    => !empty($this->request->post['other_seo_url_history']) ? '1' : '0'
 			]);
 
 			$this->clearSitemap();
@@ -210,7 +215,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 	public function redirect(): void {
 		$action = (string)($this->request->get['action'] ?? 'list');
 
-		if (in_array($action, ['list', 'save', 'delete', 'import', 'export'], true)) {
+		if (in_array($action, ['list', 'save', 'delete', 'import', 'export', 'log', 'logDelete'], true)) {
 			$this->load->controller('extension/ocn_seo/other/redirect.' . $action);
 		}
 	}

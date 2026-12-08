@@ -3,9 +3,12 @@ namespace Opencart\Extension\OcnSeo\System\Library;
 /**
  * Class Redirect
  *
- * Redirect table oc_ocn_seo_redirect: an old address of the store and where it leads. The
- * storefront looks into it when a page is not found. The table is made on first use: the
- * OpenCart installer runs only INSERT statements.
+ * Tables of old addresses, made on first use (the OpenCart installer runs only INSERT statements):
+ * - oc_ocn_seo_redirect: an old address of the store and where it leads, looked into when a page
+ *   is not found;
+ * - oc_ocn_seo_not_found: addresses that were not found, with hits and the last referrer;
+ * - oc_ocn_seo_url_history: SEO URL keywords an item had before, the router reads them and leads
+ *   to the current address.
  *
  * Old addresses are kept relative to the store root, decoded, with the parameters sorted:
  * /catalog/товар.html?id=5&b=1 becomes /catalog/товар.html?b=1&id=5. A * at the end
@@ -32,7 +35,7 @@ final class Redirect {
 			return;
 		}
 
-		if (!$cache || !$cache->get('ocn_seo.redirect')) {
+		if (!$cache || !$cache->get('ocn_seo.redirect.2')) {
 			$db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "ocn_seo_redirect` (
 				`redirect_id` int(11) NOT NULL AUTO_INCREMENT,
 				`from_url` varchar(1000) NOT NULL,
@@ -46,7 +49,31 @@ final class Redirect {
 				KEY `from_url` (`from_url`(191))
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-			$cache?->set('ocn_seo.redirect', 1);
+			$db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "ocn_seo_not_found` (
+				`not_found_id` int(11) NOT NULL AUTO_INCREMENT,
+				`url` varchar(1000) NOT NULL,
+				`url_hash` char(40) NOT NULL,
+				`hits` int(11) NOT NULL DEFAULT '1',
+				`referer` varchar(1000) NOT NULL DEFAULT '',
+				`date_added` datetime NOT NULL,
+				`date_last` datetime NOT NULL,
+				PRIMARY KEY (`not_found_id`),
+				UNIQUE KEY `url_hash` (`url_hash`),
+				KEY `date_last` (`date_last`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+			$db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "ocn_seo_url_history` (
+				`store_id` int(11) NOT NULL,
+				`keyword` varchar(255) NOT NULL,
+				`language_id` int(11) NOT NULL,
+				`key` varchar(64) NOT NULL,
+				`value` varchar(255) NOT NULL,
+				`date_added` datetime NOT NULL,
+				PRIMARY KEY (`store_id`, `keyword`),
+				KEY `key_value` (`key`, `value`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+			$cache?->set('ocn_seo.redirect.2', 1);
 		}
 
 		self::$ready = true;

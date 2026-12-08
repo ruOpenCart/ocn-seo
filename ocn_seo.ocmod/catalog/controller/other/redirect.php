@@ -9,7 +9,7 @@ use Opencart\Extension\OcnSeo\System\Library\Redirect as Table;
  * Class Redirect
  *
  * Redirect table on the storefront: an address that is not found leads to its new address.
- * Pages that exist are not covered.
+ * Pages that exist are not covered. An address with no redirect goes to the 404 log.
  *
  * @package Opencart\Catalog\Controller\Extension\OcnSeo\Other
  */
@@ -25,7 +25,7 @@ class Redirect extends \Opencart\System\Engine\Controller {
 	 * @return void
 	 */
 	public function index(string &$route, array &$args): void {
-		if (!$this->config->get('other_seo_status') || !$this->config->get('other_seo_redirect')) {
+		if (!$this->config->get('other_seo_status') || (!$this->config->get('other_seo_redirect') && !$this->config->get('other_seo_not_found'))) {
 			return;
 		}
 
@@ -50,9 +50,13 @@ class Redirect extends \Opencart\System\Engine\Controller {
 
 		$query = Table::query($params);
 
-		$redirect = $this->find($path, $query);
+		$redirect = $this->config->get('other_seo_redirect') ? $this->find($path, $query) : [];
 
 		if (!$redirect) {
+			if ($this->config->get('other_seo_not_found')) {
+				$this->log($path);
+			}
+
 			return;
 		}
 
@@ -79,6 +83,32 @@ class Redirect extends \Opencart\System\Engine\Controller {
 		$this->db->query("UPDATE `" . DB_PREFIX . "ocn_seo_redirect` SET `hits` = `hits` + 1, `date_used` = NOW() WHERE `redirect_id` = '" . (int)$redirect['redirect_id'] . "'");
 
 		$this->response->redirect($target, (int)$redirect['code'] == 302 ? 302 : 301);
+	}
+
+	/**
+	 * Writes the address to the 404 log: the path without the query (a redirect of the path
+	 * takes any query), hits, the last referrer. Old rows go now and then: the log keeps
+	 * 90 days and at most 10 000 addresses.
+	 *
+	 * @param string $path
+	 *
+	 * @return void
+	 */
+	private function log(string $path): void {
+		$path = mb_substr($path, 0, 1000);
+		$referer = mb_substr(trim((string)($this->request->server['HTTP_REFERER'] ?? '')), 0, 1000);
+
+		$this->db->query("INSERT INTO `" . DB_PREFIX . "ocn_seo_not_found` SET `url` = '" . $this->db->escape($path) . "', `url_hash` = '" . sha1(mb_strtolower($path)) . "', `hits` = '1', `referer` = '" . $this->db->escape($referer) . "', `date_added` = NOW(), `date_last` = NOW() ON DUPLICATE KEY UPDATE `hits` = `hits` + 1, `referer` = IF(VALUES(`referer`) != '', VALUES(`referer`), `referer`), `date_last` = NOW()");
+
+		if (mt_rand(1, 100) == 1) {
+			$this->db->query("DELETE FROM `" . DB_PREFIX . "ocn_seo_not_found` WHERE `date_last` < DATE_SUB(NOW(), INTERVAL 90 DAY)");
+
+			$total = (int)$this->db->query("SELECT COUNT(*) AS `total` FROM `" . DB_PREFIX . "ocn_seo_not_found`")->row['total'];
+
+			if ($total > 10000) {
+				$this->db->query("DELETE FROM `" . DB_PREFIX . "ocn_seo_not_found` ORDER BY `date_last` LIMIT " . ($total - 10000));
+			}
+		}
 	}
 
 	/**

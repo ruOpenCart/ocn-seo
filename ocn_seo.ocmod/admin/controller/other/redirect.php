@@ -9,7 +9,7 @@ use Opencart\Extension\OcnSeo\System\Library\Redirect as Table;
  * Class Redirect
  *
  * Redirect table on the Redirects tab of the SEO settings: list, add and edit, delete,
- * import and export as CSV. Called through extension/ocn_seo/other/seo.redirect, whose
+ * import and export as CSV. The 404 log on its tab: list, delete, clear. Called through extension/ocn_seo/other/seo.redirect, whose
  * permission the user group already has.
  *
  * @package Opencart\Admin\Controller\Extension\OcnSeo\Other
@@ -111,6 +111,10 @@ class Redirect extends \Opencart\System\Engine\Controller {
 				$this->model_extension_ocn_seo_other_redirect->addRedirect($redirect);
 			}
 
+			if ($redirect['status']) {
+				$this->model_extension_ocn_seo_other_redirect->deleteNotFoundByFrom($redirect['from_url']);
+			}
+
 			$json['success'] = $this->language->get('text_redirect_saved');
 		}
 
@@ -207,6 +211,8 @@ class Redirect extends \Opencart\System\Engine\Controller {
 
 					$added++;
 				}
+
+				$this->model_extension_ocn_seo_other_redirect->deleteNotFoundByFrom($redirect['from_url']);
 			}
 
 			$json['success'] = sprintf($this->language->get('text_imported'), $added, $updated);
@@ -240,6 +246,105 @@ class Redirect extends \Opencart\System\Engine\Controller {
 		$this->response->addHeader('Content-Type: text/csv; charset=utf-8');
 		$this->response->addHeader('Content-Disposition: attachment; filename="redirects-' . date('Y-m-d') . '.csv"');
 		$this->response->setOutput($output);
+	}
+
+	/**
+	 * 404 log with pagination.
+	 *
+	 * @return void
+	 */
+	public function log(): void {
+		$this->response->setOutput($this->getLog());
+	}
+
+	/**
+	 * Get Log
+	 *
+	 * @return string
+	 */
+	public function getLog(): string {
+		$this->load->language('extension/ocn_seo/other/seo');
+
+		$this->load->model('extension/ocn_seo/other/redirect');
+
+		$filter = (string)($this->request->get['filter'] ?? '');
+		$sort = ($this->request->get['sort'] ?? '') == 'date_last' ? 'date_last' : 'hits';
+		$page = max(1, (int)($this->request->get['page'] ?? 1));
+		$limit = (int)$this->config->get('config_pagination_admin') ?: 10;
+
+		$base = (string)(parse_url(HTTP_CATALOG, PHP_URL_PATH) ?: '/');
+
+		$data['not_founds'] = [];
+
+		foreach ($this->model_extension_ocn_seo_other_redirect->getNotFounds(['filter' => $filter, 'sort' => $sort, 'start' => ($page - 1) * $limit, 'limit' => $limit]) as $result) {
+			$referer = (string)$result['referer'];
+
+			$data['not_founds'][] = [
+				'not_found_id' => (int)$result['not_found_id'],
+				'url'          => htmlspecialchars((string)$result['url'], ENT_QUOTES, 'UTF-8'),
+				'href'         => htmlspecialchars(rtrim(HTTP_CATALOG, '/') . '/' . ltrim(implode('/', array_map('rawurlencode', explode('/', ltrim((string)$result['url'], '/')))), '/'), ENT_QUOTES, 'UTF-8'),
+				'hits'         => (int)$result['hits'],
+				'referer'      => htmlspecialchars($referer, ENT_QUOTES, 'UTF-8'),
+				'referer_text' => htmlspecialchars(mb_strlen($referer) > 60 ? mb_substr($referer, 0, 57) . '…' : $referer, ENT_QUOTES, 'UTF-8'),
+				'referer_link' => (bool)preg_match('#^https?://#i', $referer),
+				'date_last'    => date($this->language->get('datetime_format'), strtotime((string)$result['date_last']))
+			];
+		}
+
+		$total = $this->model_extension_ocn_seo_other_redirect->getTotalNotFounds(['filter' => $filter]);
+
+		$url = '&action=log';
+
+		if ($filter !== '') {
+			$url .= '&filter=' . urlencode(html_entity_decode($filter, ENT_QUOTES, 'UTF-8'));
+		}
+
+		$data['sort'] = $sort;
+		$data['sort_hits'] = $this->url->link('extension/ocn_seo/other/seo.redirect', 'user_token=' . $this->session->data['user_token'] . $url . '&sort=hits');
+		$data['sort_date_last'] = $this->url->link('extension/ocn_seo/other/seo.redirect', 'user_token=' . $this->session->data['user_token'] . $url . '&sort=date_last');
+
+		$data['pagination'] = $this->load->controller('common/pagination', [
+			'total' => $total,
+			'page'  => $page,
+			'limit' => $limit,
+			'url'   => $this->url->link('extension/ocn_seo/other/seo.redirect', 'user_token=' . $this->session->data['user_token'] . $url . '&sort=' . $sort . '&page={page}')
+		]);
+
+		$data['results'] = sprintf($this->language->get('text_pagination'), $total ? (($page - 1) * $limit) + 1 : 0, min($total, $page * $limit), $total, (int)ceil($total / $limit));
+
+		return $this->load->view('extension/ocn_seo/other/seo_not_found', $data);
+	}
+
+	/**
+	 * Delete the selected addresses of the log, or all of them.
+	 *
+	 * @return void
+	 */
+	public function logDelete(): void {
+		$this->load->language('extension/ocn_seo/other/seo');
+
+		$json = [];
+
+		if (!$this->user->hasPermission('modify', 'extension/ocn_seo/other/seo')) {
+			$json['error'] = $this->language->get('error_permission');
+		}
+
+		if (!$json) {
+			$this->load->model('extension/ocn_seo/other/redirect');
+
+			if (!empty($this->request->get['all'])) {
+				$this->model_extension_ocn_seo_other_redirect->clearNotFound();
+			} else {
+				foreach ((array)($this->request->post['selected'] ?? []) as $not_found_id) {
+					$this->model_extension_ocn_seo_other_redirect->deleteNotFound((int)$not_found_id);
+				}
+			}
+
+			$json['success'] = $this->language->get('text_not_found_deleted');
+		}
+
+		$this->response->addHeader('Content-Type: application/json');
+		$this->response->setOutput(json_encode($json));
 	}
 
 	/**
