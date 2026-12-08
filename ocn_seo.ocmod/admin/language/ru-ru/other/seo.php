@@ -58,6 +58,7 @@ $_['column_from']          = 'Старый адрес';
 $_['column_to']            = 'Новый адрес';
 $_['column_code']          = 'Код';
 $_['column_hits']          = 'Переходов';
+$_['column_action']        = 'Действие';
 $_['column_date_used']     = 'Последний переход';
 $_['column_url']           = 'Адрес';
 $_['column_date_last']     = 'Последний раз';

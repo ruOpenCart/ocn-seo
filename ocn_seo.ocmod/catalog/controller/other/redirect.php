@@ -42,7 +42,7 @@ class Redirect extends \Opencart\System\Engine\Controller {
 
 		$base = (string)(parse_url((string)$this->config->get('config_url'), PHP_URL_PATH) ?: '/');
 
-		$path = Table::normalize((string)parse_url((string)($this->request->server['REQUEST_URI'] ?? '/'), PHP_URL_PATH), $base);
+		$path = Table::normalize((string)parse_url(html_entity_decode((string)($this->request->server['REQUEST_URI'] ?? '/'), ENT_QUOTES, 'UTF-8'), PHP_URL_PATH), $base);
 
 		$params = $_GET;
 
@@ -96,7 +96,8 @@ class Redirect extends \Opencart\System\Engine\Controller {
 	 */
 	private function log(string $path): void {
 		$path = mb_substr($path, 0, 1000);
-		$referer = mb_substr(trim((string)($this->request->server['HTTP_REFERER'] ?? '')), 0, 1000);
+		// The admin token of a link from the admin is not kept.
+		$referer = mb_substr((string)preg_replace(['/([?&])user_token=[^&#]*&?/', '/[?&]$/'], ['$1', ''], trim(html_entity_decode((string)($this->request->server['HTTP_REFERER'] ?? ''), ENT_QUOTES, 'UTF-8'))), 0, 1000);
 
 		$this->db->query("INSERT INTO `" . DB_PREFIX . "ocn_seo_not_found` SET `url` = '" . $this->db->escape($path) . "', `url_hash` = '" . sha1(mb_strtolower($path)) . "', `hits` = '1', `referer` = '" . $this->db->escape($referer) . "', `date_added` = NOW(), `date_last` = NOW() ON DUPLICATE KEY UPDATE `hits` = `hits` + 1, `referer` = IF(VALUES(`referer`) != '', VALUES(`referer`), `referer`), `date_last` = NOW()");
 

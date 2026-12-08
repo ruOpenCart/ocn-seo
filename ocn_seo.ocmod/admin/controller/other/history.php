@@ -67,6 +67,11 @@ class History extends \Opencart\System\Engine\Controller {
 
 		$after = $this->getKeywords($item['key'], $item['value']);
 
+		// A keyword in use again is no longer an old one.
+		foreach ($after as $row) {
+			$this->db->query("DELETE FROM `" . DB_PREFIX . "ocn_seo_url_history` WHERE `store_id` = '" . (int)$row['store_id'] . "' AND `keyword` = '" . $this->db->escape((string)$row['keyword']) . "'");
+		}
+
 		foreach (self::$before as $index => $row) {
 			$keyword = $after[$index]['keyword'] ?? '';
 

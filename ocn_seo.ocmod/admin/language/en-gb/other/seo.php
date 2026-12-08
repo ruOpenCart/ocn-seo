@@ -58,6 +58,7 @@ $_['column_from']          = 'Old address';
 $_['column_to']            = 'New address';
 $_['column_code']          = 'Code';
 $_['column_hits']          = 'Hits';
+$_['column_action']        = 'Action';
 $_['column_date_used']     = 'Last hit';
 $_['column_url']           = 'Address';
 $_['column_date_last']     = 'Last time';
