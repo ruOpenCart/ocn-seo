@@ -116,6 +116,7 @@ OpenCart 4.1 строит адреса со служебными словами 
 | `other_seo_url_suffix` | `''` или `.html` у товаров, информационных страниц и статей | `''` |
 | `other_seo_url_slash` | `/` в конце остальных адресов | 0 |
 | `other_seo_url_redirect` | 301 на адрес страницы | 1 |
+| `other_seo_url_history` | старые SEO URL ведут на новые, см. ниже | 1 |
 
 Маршрутизатор работает, только если в настройках магазина включены ЧПУ. Ссылки, `canonical`, карта сайта и `robots.txt` строятся классом URL, поэтому сразу получают новые адреса. SEO URL ищутся только своего магазина; ключевые слова маршрутов и языков читаются одним запросом на язык, остальные запоминаются на время запроса.
 
@@ -136,7 +137,24 @@ OpenCart 4.1 строит адреса со служебными словами 
 | Импорт | строки `старый;новый;код`, разделитель `;`, табуляция или запятая, кавычки как в CSV. Строка заголовка `from;to…` пропускается. Существующий старый адрес получает новый, строки без адресов пропускаются с номерами в сообщении |
 | Экспорт | CSV с BOM для Excel: `from;to;code;status;hits;date_used` |
 
-Действия админки идут через `extension/ocn_seo/other/seo.redirect&action=list|save|delete|import|export`: права группы пользователей уже есть на этот маршрут, сам контроллер — `admin/controller/other/redirect.php`.
+Действия админки идут через `extension/ocn_seo/other/seo.redirect&action=list|save|delete|import|export|log|logDelete`: права группы пользователей уже есть на этот маршрут, сам контроллер — `admin/controller/other/redirect.php`.
+
+## Журнал 404
+
+Адреса магазина, по которым страницы не нашлось: сколько раз их открывали, когда последний раз и откуда пришли. Вкладка «Журнал 404»: включение, таблица с сортировкой по числу переходов или по дате и фильтром по части адреса, удаление отмеченных, очистка. Кнопка в строке переносит адрес в форму на вкладке «Редиректы»; сохранённый или импортированный редирект убирает из журнала свои адреса, правило с `*` — все, что так начинаются.
+
+Пишет то же событие `ocn_seo_redirect`, когда редиректа для адреса нет. Оно идёт после событий карты сайта и `robots.txt` (`sort_order` 10), поэтому их адреса в журнал не попадают. Хранится в `oc_ocn_seo_not_found` (`not_found_id`, `url`, `url_hash`, `hits`, `referer`, `date_added`, `date_last`): путь раскодированный и без параметров запроса, одна строка на адрес без учёта регистра, источник — последний непустой, без `user_token` админки. Раз в сто записей удаляются строки старше 90 дней и всё сверх 10 000 самых свежих. Только GET и HEAD.
+
+## Старые SEO URL
+
+Когда в форме товара, категории, производителя, информационной страницы, статьи или раздела блога меняют SEO URL, старый сохраняется в `oc_ocn_seo_url_history` (`store_id`, `keyword`, `language_id`, `key`, `value`, `date_added`). Маршрутизатор ищет там части адреса, которых нет среди действующих SEO URL, открывает по ним ту же страницу и переадресует на её адрес с кодом 301 (при включённой `other_seo_url_redirect`): `/iphone` → `/iphone-pro`, `/desktops/mac/iphone` → `/iphone-pro`.
+
+- У категории сохраняются и SEO URL подкатегорий: OpenCart переписывает их вместе с ней (`desktops/mac` → `computers/mac`). Перенос категории в другую тоже меняет адреса, и они тоже сохраняются.
+- SEO URL, который снова занят (вернули прежний или отдали другой странице), из истории удаляется: действующие всегда важнее.
+- Удаление товара или другой страницы удаляет и её старые SEO URL: такие адреса дальше попадают в журнал 404.
+- Работает только с маршрутизатором ЧПУ. Выключенная настройка не пишет историю и не ищет по ней.
+
+События `ocn_seo_history_before`, `ocn_seo_history_after` и `ocn_seo_history_delete` (`admin/controller/*.save/before`, `*.save/after`, `*.delete/after` → `extension/ocn_seo/other/history`): до сохранения читают SEO URL страницы, после успешного сохранения сравнивают. Остальные формы отсеиваются по маршруту.
 
 ## SEO-поля
 
@@ -191,6 +209,7 @@ OpenCart 4.1 строит адреса со служебными словами 
 | `other_seo_product_breadcrumbs` | крошки товара по главной категории |
 | `other_seo_router`, `other_seo_url_*` | маршрутизатор ЧПУ, см. выше |
 | `other_seo_redirect` | таблица редиректов |
+| `other_seo_not_found` | журнал 404 |
 
 Типы, части карты, шаблон robots.txt, события, запись `oc_startup` и настройки по умолчанию лежат в `system/config/seo.php`. Оттуда их берут расширение и сборка `ocn/re/build.php`, которая в русской сборке пишет те же строки в установочные SQL: расширение установлено и включено сразу.
 
@@ -206,12 +225,14 @@ ocn_seo.ocmod/
   admin/controller/other/seo.php
   admin/controller/other/fields.php
   admin/controller/other/redirect.php
+  admin/controller/other/history.php
   admin/model/other/seo.php
   admin/model/other/redirect.php
   admin/language/{ru-ru,en-gb}/other/seo.php
   admin/view/template/other/seo.twig
   admin/view/template/other/seo_missing.twig
   admin/view/template/other/seo_redirect.twig
+  admin/view/template/other/seo_not_found.twig
   admin/view/template/other/fields_{h1,noindex,category,manufacturer}.twig
   catalog/controller/other/seo.php
   catalog/controller/other/sitemap.php
