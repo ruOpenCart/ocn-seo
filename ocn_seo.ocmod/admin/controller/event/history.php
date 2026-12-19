@@ -1,5 +1,5 @@
 <?php
-namespace Opencart\Admin\Controller\Extension\OcnSeo\Other;
+namespace Opencart\Admin\Controller\Extension\OcnSeo\Event;
 
 require_once DIR_EXTENSION . 'ocn_seo/system/library/redirect.php';
 
@@ -13,7 +13,7 @@ use Opencart\Extension\OcnSeo\System\Library\Redirect as Table;
  * router of the storefront opens the item by it and leads to the current address with 301.
  * A category takes its subcategories along: OpenCart rewrites their keywords too.
  *
- * @package Opencart\Admin\Controller\Extension\OcnSeo\Other
+ * @package Opencart\Admin\Controller\Extension\OcnSeo\Event
  */
 class History extends \Opencart\System\Engine\Controller {
 	/**

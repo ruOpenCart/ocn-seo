@@ -130,9 +130,9 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$data['setting'] = $this->url->link('setting/setting', 'user_token=' . $this->session->data['user_token']);
 
 		$data['missing_list'] = $this->getMissingList();
-		$data['redirect_list'] = $this->load->controller('extension/ocn_seo/other/redirect.getList');
+		$data['redirect_list'] = $this->load->controller('extension/ocn_seo/event/redirect.getList');
 		$data['other_seo_redirect'] = $this->config->get('other_seo_redirect');
-		$data['not_found_list'] = $this->load->controller('extension/ocn_seo/other/redirect.getLog');
+		$data['not_found_list'] = $this->load->controller('extension/ocn_seo/event/redirect.getLog');
 		$data['other_seo_not_found'] = $this->config->get('other_seo_not_found');
 		$data['other_seo_url_history'] = $this->config->get('other_seo_url_history');
 
@@ -216,7 +216,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$action = (string)($this->request->get['action'] ?? 'list');
 
 		if (in_array($action, ['list', 'save', 'delete', 'import', 'export', 'log', 'logDelete'], true)) {
-			$this->load->controller('extension/ocn_seo/other/redirect.' . $action);
+			$this->load->controller('extension/ocn_seo/event/redirect.' . $action);
 		}
 	}
 

@@ -142,7 +142,7 @@ foreach ($_['ocn_seo_entities'] as $code => $entity) {
 		'code'        => 'ocn_seo_fields_form_' . $code,
 		'description' => 'SEO fields in the ' . $code . ' form.',
 		'trigger'     => 'admin/view/' . $entity['route'] . '_form/after',
-		'action'      => 'extension/ocn_seo/other/fields.form',
+		'action'      => 'extension/ocn_seo/event/fields.form',
 		'status'      => 1,
 		'sort_order'  => 0
 	];
@@ -151,7 +151,7 @@ foreach ($_['ocn_seo_entities'] as $code => $entity) {
 		'code'        => 'ocn_seo_fields_save_' . $code,
 		'description' => 'Saves the SEO fields of the ' . $code . ' form.',
 		'trigger'     => 'admin/controller/' . $entity['route'] . '.save/after',
-		'action'      => 'extension/ocn_seo/other/fields.save',
+		'action'      => 'extension/ocn_seo/event/fields.save',
 		'status'      => 1,
 		'sort_order'  => 0
 	];
@@ -160,7 +160,7 @@ foreach ($_['ocn_seo_entities'] as $code => $entity) {
 		'code'        => 'ocn_seo_fields_delete_' . $code,
 		'description' => 'Deletes the SEO fields of deleted ' . $code . ' items.',
 		'trigger'     => 'admin/controller/' . $entity['route'] . '.delete/after',
-		'action'      => 'extension/ocn_seo/other/fields.delete',
+		'action'      => 'extension/ocn_seo/event/fields.delete',
 		'status'      => 1,
 		'sort_order'  => 0
 	];
@@ -172,7 +172,7 @@ $_['ocn_seo_events'][] = [
 	'code'        => 'ocn_seo_fields_editor',
 	'description' => 'Text editor for the manufacturer description.',
 	'trigger'     => 'admin/controller/catalog/manufacturer.form/before',
-	'action'      => 'extension/ocn_seo/other/fields.editor',
+	'action'      => 'extension/ocn_seo/event/fields.editor',
 	'status'      => 1,
 	'sort_order'  => 0
 ];
@@ -240,7 +240,7 @@ foreach (['before' => 'save/before', 'after' => 'save/after', 'delete' => 'delet
 		'code'        => 'ocn_seo_history_' . $code,
 		'description' => 'SEO URL history: keeps the keyword an item had before it was changed.',
 		'trigger'     => 'admin/controller/*.' . $trigger,
-		'action'      => 'extension/ocn_seo/other/history.' . $code,
+		'action'      => 'extension/ocn_seo/event/history.' . $code,
 		'status'      => 1,
 		'sort_order'  => 0
 	];

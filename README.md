@@ -223,7 +223,7 @@ $this->model_setting_event->addEvent(['code' => 'my_news_rewrite', 'description'
 - Удаление товара или другой страницы удаляет и её старые SEO URL: такие адреса дальше попадают в журнал 404.
 - Работает только с маршрутизатором ЧПУ. Выключенная настройка не пишет историю и не ищет по ней.
 
-События `ocn_seo_history_before`, `ocn_seo_history_after` и `ocn_seo_history_delete` (`admin/controller/*.save/before`, `*.save/after`, `*.delete/after` → `extension/ocn_seo/other/history`): до сохранения читают SEO URL страницы, после успешного сохранения сравнивают. Остальные формы отсеиваются по маршруту.
+События `ocn_seo_history_before`, `ocn_seo_history_after` и `ocn_seo_history_delete` (`admin/controller/*.save/before`, `*.save/after`, `*.delete/after` → `extension/ocn_seo/event/history`): до сохранения читают SEO URL страницы, после успешного сохранения сравнивают. Остальные формы отсеиваются по маршруту.
 
 ## SEO-поля
 
@@ -253,6 +253,8 @@ $this->model_setting_event->addEvent(['code' => 'my_news_rewrite', 'description'
 | `ocn_seo_fields_editor` | `admin/controller/catalog/manufacturer.form/before` | `fields.editor`: подключает CKEditor к форме производителя |
 | `ocn_seo_fields_<страница>` | `catalog/view/<страница>/after` для `ocn_seo_fields_views` | `fields.page`: H1, описание производителя |
 | `ocn_seo_fields_breadcrumbs` | `catalog/view/product/product/before` | `fields.breadcrumbs`: крошки товара по главной категории |
+
+Обработчики событий админки лежат в `admin/controller/event/`, а не в `admin/controller/other/`: OpenCart показывает в списке «Расширения → Другие» каждый файл из `admin/controller/other/` как отдельное расширение.
 
 Код `other_seo`:
 
@@ -292,9 +294,9 @@ ocn_seo.ocmod/
   system/library/fields.php
   system/library/redirect.php
   admin/controller/other/seo.php
-  admin/controller/other/fields.php
-  admin/controller/other/redirect.php
-  admin/controller/other/history.php
+  admin/controller/event/fields.php
+  admin/controller/event/redirect.php
+  admin/controller/event/history.php
   admin/model/other/seo.php
   admin/model/other/redirect.php
   admin/language/{ru-ru,en-gb}/other/seo.php

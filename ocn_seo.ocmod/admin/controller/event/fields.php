@@ -1,5 +1,5 @@
 <?php
-namespace Opencart\Admin\Controller\Extension\OcnSeo\Other;
+namespace Opencart\Admin\Controller\Extension\OcnSeo\Event;
 
 require_once DIR_EXTENSION . 'ocn_seo/system/library/fields.php';
 
@@ -13,7 +13,7 @@ use Opencart\Extension\OcnSeo\System\Library\Fields as Store;
  * the main category of a product on the Links tab, the description of a manufacturer.
  * The fields are added to the form HTML and saved after the form is saved.
  *
- * @package Opencart\Admin\Controller\Extension\OcnSeo\Other
+ * @package Opencart\Admin\Controller\Extension\OcnSeo\Event
  */
 class Fields extends \Opencart\System\Engine\Controller {
 	/**

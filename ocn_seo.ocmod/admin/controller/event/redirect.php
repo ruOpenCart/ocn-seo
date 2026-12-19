@@ -1,5 +1,5 @@
 <?php
-namespace Opencart\Admin\Controller\Extension\OcnSeo\Other;
+namespace Opencart\Admin\Controller\Extension\OcnSeo\Event;
 
 require_once DIR_EXTENSION . 'ocn_seo/system/library/redirect.php';
 
@@ -12,7 +12,7 @@ use Opencart\Extension\OcnSeo\System\Library\Redirect as Table;
  * import and export as CSV. The 404 log on its tab: list, delete, clear. Called through extension/ocn_seo/other/seo.redirect, whose
  * permission the user group already has.
  *
- * @package Opencart\Admin\Controller\Extension\OcnSeo\Other
+ * @package Opencart\Admin\Controller\Extension\OcnSeo\Event
  */
 class Redirect extends \Opencart\System\Engine\Controller {
 	/**
