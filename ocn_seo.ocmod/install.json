@@ -2,7 +2,12 @@
   "name": "OCN: SEO",
   "description": "SEO URL из названия: пустое поле заполняется транслитом при сохранении товара, категории, производителя, статьи, раздела блога или информационной страницы, а для готового каталога — одной кнопкой.",
   "code": "ocn_seo",
-  "version": "4.1.0.0",
+  "version": "1.0.0-beta.1",
+  "compatibility": {
+    "opencart_min": "4.1.0.4",
+    "opencart_tested": ["4.1.0.4"],
+    "php_min": "8.1"
+  },
   "author": "OCN",
   "link": "https://github.com/ruOpenCart/opencart"
 }
