@@ -1,6 +1,6 @@
 <?php
 // Heading
-$_['heading_title']        = 'SEO';
+$_['heading_title']        = 'OCN: SEO';
 
 // Text
 $_['text_extension']       = 'Extensions';
