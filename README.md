@@ -319,4 +319,12 @@ ocn_seo.ocmod/
   catalog/language/{ru-ru,en-gb}/other/seo.php
 ```
 
-Архив для «Расширения → Установщик»: содержимое `ocn_seo.ocmod/` в zip с именем `ocn_seo.ocmod.zip`.
+## Сборка
+
+Архив для «Расширения → Установщик» появляется рядом с пакетом: `dist/ocn_seo.ocmod.zip`. В корне архива `install.json`, без обёртки `upload/`. Сборщику нужен только каталог `ocn/seo`.
+
+```text
+php ocn/seo/build.php
+```
+
+Сборщик проверяет код пакета, номер по SemVer и блок `compatibility` в `install.json`, отсутствие ссылок на файлы темы и других пакетов и обязательные файлы архива. Их список — в `build.php`: новый файл пакета добавляйте и туда.
