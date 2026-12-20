@@ -35,8 +35,14 @@ $registry->db = new class {
 	private int $affected = 0;
 
 	public function __construct() {
-		$this->pdo = new PDO('sqlite::memory:');
-		$this->pdo->sqliteCreateFunction('NOW', fn() => '2025-01-01', 0);
+		$now = static fn() => '2025-01-01';
+		if (class_exists(\Pdo\Sqlite::class)) {
+			$this->pdo = new \Pdo\Sqlite('sqlite::memory:');
+			$this->pdo->createFunction('NOW', $now, 0);
+		} else {
+			$this->pdo = new PDO('sqlite::memory:');
+			$this->pdo->sqliteCreateFunction('NOW', $now, 0);
+		}
 	}
 
 	public function escape(string $value): string {
