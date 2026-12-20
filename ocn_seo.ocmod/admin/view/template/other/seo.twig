@@ -3,7 +3,10 @@
   <div class="page-header">
     <div class="container-fluid">
       <div class="float-end">
-        <button type="submit" form="form-seo" data-bs-toggle="tooltip" title="{{ button_save }}" class="btn btn-primary"><i class="fa-solid fa-save"></i></button>
+        {% if can_modify %}
+          <button type="button" class="btn btn-light" data-settings-reset data-confirm="{{ text_settings_reset|escape('html_attr') }}"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> {{ button_settings_reset }}</button>
+          <button type="submit" form="form-seo" data-bs-toggle="tooltip" title="{{ button_save }}" class="btn btn-primary"><i class="fa-solid fa-save"></i></button>
+        {% endif %}
         <a href="{{ back }}" data-bs-toggle="tooltip" title="{{ button_back }}" class="btn btn-light"><i class="fa-solid fa-reply"></i></a></div>
       <h1>{{ heading_title }}</h1>
       <ol class="breadcrumb">
@@ -29,6 +32,11 @@
           <li class="nav-item"><a href="#tab-meta" data-bs-toggle="tab" class="nav-link">{{ text_meta }}</a></li>
           <li class="nav-item"><a href="#tab-sitemap" data-bs-toggle="tab" class="nav-link">{{ text_sitemap }}</a></li>
           <li class="nav-item"><a href="#tab-robots" data-bs-toggle="tab" class="nav-link">{{ text_robots }}</a></li>
+          {% if can_modify %}
+            <li class="nav-item"><a href="#tab-settings-history" id="link-settings-history" data-bs-toggle="tab" class="nav-link">{{ tab_settings_history }}</a></li>
+            <li class="nav-item"><a href="#tab-settings-backups" id="link-settings-backups" data-bs-toggle="tab" class="nav-link">{{ tab_settings_backups }}</a></li>
+          {% endif %}
+          <li class="nav-item"><a href="#tab-version" id="link-version" data-bs-toggle="tab" class="nav-link">{{ tab_version }}</a></li>
         </ul>
         <form id="form-seo" action="{{ save }}" method="post" data-oc-toggle="ajax">
         <div class="tab-content">
@@ -402,6 +410,12 @@
               </div>
             </div>
           </div>
+          {% if can_modify %}
+            <section class="tab-pane" id="tab-settings-history" aria-labelledby="link-settings-history" tabindex="0" hidden
+                     data-settings-history data-url="{{ settings_history_url }}" data-kind="seo" data-id="0" data-labels="{{ history_labels|escape('html_attr') }}"></section>
+            <section class="tab-pane" id="tab-settings-backups" aria-labelledby="link-settings-backups" tabindex="0" data-settings-backups hidden></section>
+          {% endif %}
+          <section class="tab-pane" id="tab-version" aria-labelledby="link-version" tabindex="0">{{ version_panel }}</section>
         </div>
         </form>
       </div>
@@ -751,4 +765,27 @@ $('#button-generate').on('click', function() {
     });
 })();
 //--></script>
+{% if can_modify %}
+<script src="../extension/ocn_seo/admin/view/javascript/kit/settings-history.js?v={{ settings_history_revision }}" defer></script>
+<script>
+(() => {
+    const form = document.getElementById('form-seo');
+    const history = form.querySelector('[data-settings-history]');
+    const panels = [history, form.querySelector('[data-settings-backups]')];
+    // Bootstrap uses .active. Kit observes hidden and fetches the active tab on demand.
+    form.previousElementSibling.addEventListener('shown.bs.tab', () => {
+        for (const panel of panels) panel.hidden = !panel.classList.contains('active');
+    });
+    const reset = document.querySelector('[data-settings-reset]');
+    reset.addEventListener('click', () => {
+        if (window.confirm(reset.dataset.confirm)) location.reload();
+    });
+    $(document).on('ajaxSuccess', (event, xhr, request, data) => {
+        if (data?.success && new URL(request.url, document.baseURI).href === form.action) {
+            history.dispatchEvent(new Event('ocn:settings-saved'));
+        }
+    });
+})();
+</script>
+{% endif %}
 {{ footer }}

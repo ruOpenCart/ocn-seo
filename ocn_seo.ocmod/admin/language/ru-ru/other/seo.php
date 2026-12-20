@@ -1,6 +1,7 @@
 <?php
 // Heading
 $_['heading_title']        = 'OCN: SEO';
+$_['tab_version'] = 'Версия';
 
 // Text
 $_['text_extension']       = 'Расширения';

@@ -15,6 +15,11 @@ use Opencart\Extension\OcnSeo\System\Library\Translit;
  * @package Opencart\Admin\Controller\Extension\OcnSeo\Other
  */
 class Seo extends \Opencart\System\Engine\Controller {
+	private const ROUTE = 'extension/ocn_seo/other/seo';
+	private const HISTORY_KIND = 'seo';
+	private const HISTORY_SOURCE = ['type' => 'setting', 'group' => 'other_seo', 'stores' => false];
+	private const SETUP = ['legacy_kinds' => []];
+
 	/**
 	 * Items filled by one bulk request.
 	 */
@@ -27,6 +32,21 @@ class Seo extends \Opencart\System\Engine\Controller {
 	 */
 	public function index(): void {
 		$this->load->language('extension/ocn_seo/other/seo');
+		$this->load->language('extension/ocn_seo/kit/settings_history');
+
+		$data['can_modify'] = $this->user->hasPermission('modify', self::ROUTE);
+
+		if ($data['can_modify']) {
+			$this->load->model('extension/ocn_seo/kit/setup');
+			$this->model_extension_ocn_seo_kit_setup->ensure(self::SETUP);
+			$view = DIR_EXTENSION . 'ocn_seo/admin/view/';
+			$data['settings_history_url'] = $this->url->link(self::ROUTE . '.settingsHistory', 'user_token=' . $this->session->data['user_token']);
+			$data['settings_history_revision'] = filemtime($view . 'javascript/kit/settings-history.js');
+			$this->document->addStyle('../extension/ocn_seo/admin/view/stylesheet/kit/settings-history.css?v=' . filemtime($view . 'stylesheet/kit/settings-history.css'));
+		}
+
+		$this->load->model('extension/ocn_seo/kit/version');
+		$data['version_panel'] = $this->model_extension_ocn_seo_kit_version->panel(self::ROUTE);
 
 		$this->document->setTitle($this->language->get('heading_title'));
 
@@ -170,6 +190,9 @@ class Seo extends \Opencart\System\Engine\Controller {
 
 			$this->load->model('setting/setting');
 
+			$this->load->model('extension/ocn_seo/kit/settings_history');
+			$before = $this->model_extension_ocn_seo_kit_settings_history->read(self::HISTORY_KIND, 0, self::HISTORY_SOURCE);
+
 			$this->model_setting_setting->editSetting('other_seo', [
 				'other_seo_status'         => !empty($this->request->post['other_seo_status']) ? '1' : '0',
 				'other_seo_autofill'       => !empty($this->request->post['other_seo_autofill']) ? '1' : '0',
@@ -199,6 +222,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 				'other_seo_not_found'      => !empty($this->request->post['other_seo_not_found']) ? '1' : '0',
 				'other_seo_url_history'    => !empty($this->request->post['other_seo_url_history']) ? '1' : '0'
 			]);
+			$this->model_extension_ocn_seo_kit_settings_history->record(self::HISTORY_KIND, 0, $before, self::HISTORY_SOURCE);
 
 			$this->clearSitemap();
 
@@ -207,6 +231,22 @@ class Seo extends \Opencart\System\Engine\Controller {
 
 		$this->response->addHeader('Content-Type: application/json');
 		$this->response->setOutput(json_encode($json));
+	}
+
+	public function settingsHistory(): void {
+		$this->load->model('extension/ocn_seo/kit/settings_history');
+		$this->model_extension_ocn_seo_kit_settings_history->handle(self::HISTORY_KIND, self::HISTORY_SOURCE + [
+			'write' => function (array $settings, int $id): void {
+				$this->load->model('setting/setting');
+				$this->model_setting_setting->editSetting('other_seo', $settings, $id);
+				$this->clearSitemap();
+			}
+		]);
+	}
+
+	public function release(): void {
+		$this->load->model('extension/ocn_seo/kit/version');
+		$this->model_extension_ocn_seo_kit_version->endpoint(self::ROUTE);
 	}
 
 	/**
@@ -340,6 +380,9 @@ class Seo extends \Opencart\System\Engine\Controller {
 			return;
 		}
 
+		$this->load->model('extension/ocn_seo/kit/setup');
+		$this->model_extension_ocn_seo_kit_setup->install(self::SETUP);
+
 		$config = $this->getPackageConfig();
 
 		$this->load->model('setting/event');
@@ -370,6 +413,9 @@ class Seo extends \Opencart\System\Engine\Controller {
 		if (!$this->user->hasPermission('modify', 'extension/other')) {
 			return;
 		}
+
+		$this->load->model('extension/ocn_seo/kit/setup');
+		$this->model_extension_ocn_seo_kit_setup->uninstall();
 
 		$this->load->model('setting/event');
 
