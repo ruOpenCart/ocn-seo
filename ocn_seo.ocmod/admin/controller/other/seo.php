@@ -161,7 +161,10 @@ class Seo extends \Opencart\System\Engine\Controller {
 			// The template as typed; the default one is kept as empty, so it follows the updates of the extension.
 			$robots = str_replace(["\r\n", "\r"], "\n", html_entity_decode((string)($this->request->post['other_seo_robots'] ?? ''), ENT_QUOTES, 'UTF-8'));
 
-			if (trim($robots) == trim($this->getPackageConfig()['ocn_seo_robots_default'])) {
+			// The bundled config may use CRLF while the browser submits LF.
+			$default = str_replace(["\r\n", "\r"], "\n", $this->getPackageConfig()['ocn_seo_robots_default']);
+
+			if (trim($robots) === trim($default)) {
 				$robots = '';
 			}
 
