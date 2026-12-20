@@ -1,0 +1,78 @@
+<link rel="stylesheet" href="../extension/ocn_seo/admin/view/stylesheet/generator.css?v={{ generator_revision|escape('html_attr') }}"/>
+<section id="ocn-seo-generator" aria-labelledby="gen-title"
+         data-url="{{ generator_url|replace({'&amp;':'&'})|escape('html_attr') }}"
+         data-scheme="{{ generator_scheme|escape('html_attr') }}" data-history="{{ generator_history ? '1' : '0' }}"
+         {% for key in ['loading','saving','limit','error','unknown','none','unchanged','empty','same','dependent','old','new','product_hint','category_hint','review_all','review_selected','scope_all','scope_selected','applied'] %}
+           data-{{ key|replace({'_':'-'}) }}="{{ _context['gen_' ~ key]|escape('html_attr') }}"
+         {% endfor %}>
+  <h3 id="gen-title">{{ gen_title|escape }}</h3>
+  <p>{{ gen_intro|escape }}</p>
+  <div class="gen-scheme">
+    <span>{{ gen_scheme|escape }} <strong data-gen="scheme">{{ generator_scheme|escape }}</strong></span>
+    <small class="text-body-secondary">{{ gen_settings|escape }}</small>
+    <span data-gen="unsaved" class="text-warning-emphasis" hidden>{{ gen_unsaved|escape }}</span>
+  </div>
+  <fieldset data-gen="filters" class="gen-controls">
+    <label>{{ gen_type|escape }}
+      <select class="form-select" data-filter="code">
+        <option value="product">{{ gen_products|escape }}</option>
+        <option value="category">{{ gen_categories|escape }}</option>
+      </select>
+    </label>
+    <label>{{ gen_store|escape }}
+      <select class="form-select" data-filter="store_id">
+        {% for store in generator_stores %}<option value="{{ store.store_id|escape('html_attr') }}">{{ store.name|escape }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>{{ gen_language|escape }}
+      <select class="form-select" data-filter="language_id">
+        {% for language in generator_languages %}<option value="{{ language.language_id|escape('html_attr') }}">{{ language.name|escape }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>{{ gen_branch|escape }}
+      <select class="form-select" data-filter="category_id">
+        <option value="0">{{ gen_all|escape }}</option>
+        {% for category in generator_categories %}<option value="{{ category.category_id|escape('html_attr') }}">{{ category.name|escape }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="gen-search">{{ gen_search|escape }}
+      <input type="search" class="form-control" autocomplete="off" maxlength="255" data-filter="search" placeholder="{{ gen_product_hint|escape('html_attr') }}"/>
+    </label>
+    <label class="gen-check"><input type="checkbox" class="form-check-input" data-filter="missing" checked/> {{ gen_missing|escape }}</label>
+    <button type="button" class="btn btn-primary" data-gen="compare"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> {{ gen_compare|escape }}</button>
+  </fieldset>
+  <p class="text-body-secondary" data-gen="historyOn" hidden>{{ gen_history_on|escape }}</p>
+  <p class="alert alert-warning" data-gen="historyOff" hidden>{{ gen_history_off|escape }}</p>
+  <p class="text-body-secondary" data-gen="dependency" hidden>{{ gen_dependency|escape }}</p>
+  <div data-gen="status" role="status" aria-live="polite" hidden></div>
+  <div data-gen="results" hidden>
+    <h4 data-gen="scope" hidden></h4>
+    <div class="gen-summary" tabindex="-1" data-gen="summary">
+      <span>{{ gen_total|escape }} <strong data-gen="total"></strong></span>
+      <span>{{ gen_changed|escape }} <strong data-gen="changed"></strong></span>
+      <span data-gen="selection">{{ gen_selected|escape }} <strong data-gen="count"></strong></span>
+      <button type="button" class="btn btn-link" data-gen="clear">{{ gen_clear|escape }}</button>
+    </div>
+    <table class="table align-middle" aria-labelledby="gen-title">
+      <thead><tr>
+        <th data-gen="selectHead"><input type="checkbox" class="form-check-input" data-gen="all" aria-label="{{ gen_select_page|escape('html_attr') }}" title="{{ gen_select_page|escape('html_attr') }}"/></th>
+        <th scope="col">{{ gen_item|escape }}</th>
+        <th scope="col">{{ gen_old|escape }}</th>
+        <th scope="col">{{ gen_new|escape }}</th>
+      </tr></thead>
+      <tbody data-gen="rows"></tbody>
+    </table>
+    <nav class="gen-pages" aria-label="{{ gen_pages|escape('html_attr') }}">
+      <button type="button" class="btn btn-light" data-gen="prev">{{ gen_prev|escape }}</button>
+      <span data-gen="page"></span>
+      <button type="button" class="btn btn-light" data-gen="next">{{ gen_next|escape }}</button>
+    </nav>
+    <div class="gen-actions">
+      <button type="button" class="btn btn-primary" data-gen="review"></button>
+      <button type="button" class="btn btn-light" data-gen="back" hidden>{{ gen_back|escape }}</button>
+      <label class="gen-check" data-gen="consent" hidden><input type="checkbox" class="form-check-input" data-gen="confirm" autocomplete="off"/> {{ gen_consent|escape }}</label>
+      <button type="button" class="btn btn-primary" data-gen="apply" hidden disabled>{{ gen_apply|escape }} <span data-gen="amount"></span></button>
+    </div>
+  </div>
+</section>
+<script defer src="../extension/ocn_seo/admin/view/javascript/generator.js?v={{ generator_revision|escape('html_attr') }}"></script>

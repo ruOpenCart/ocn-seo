@@ -40,7 +40,7 @@ final class Translit {
 	 * Keyword from a name.
 	 *
 	 * @param string $text   name, may contain HTML entities
-	 * @param string $scheme simple or gost
+	 * @param string $scheme simple, compact or gost
 	 * @param int    $max    longest keyword, cut at a hyphen where possible
 	 *
 	 * @return string empty if nothing is left
@@ -49,6 +49,9 @@ final class Translit {
 		$text = mb_strtolower(html_entity_decode($text, ENT_QUOTES, 'UTF-8'), 'UTF-8');
 
 		$map = self::COMMON + ($scheme == 'gost' ? self::GOST : self::SIMPLE);
+		if ($scheme === 'compact') {
+			$map = ['ё' => 'e', 'щ' => 'sch', 'х' => 'h', 'ц' => 'c', 'й' => 'i'] + $map;
+		}
 
 		$chars = preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 		$result = '';

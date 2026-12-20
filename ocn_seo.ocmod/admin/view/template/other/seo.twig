@@ -264,8 +264,13 @@
             </div>
           </div>
           <div id="tab-generate" class="tab-pane">
+            {% if can_modify and generator_panel %}
+              {{ generator_panel }}
+              <hr class="my-4"/>
+              <h3>{{ gen_legacy|escape }}</h3>
+            {% endif %}
             <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> {{ text_generate_info }}</div>
-            <div id="missing-list">{{ missing_list }}</div>
+            <div id="missing-list" data-url="{{ missing|replace({'&amp;':'&'})|escape('html_attr') }}">{{ missing_list }}</div>
             <div class="text-end">
               <button type="button" id="button-generate" class="btn btn-primary"><i class="fa-solid fa-wand-magic-sparkles"></i> {{ button_generate }}</button>
             </div>
@@ -783,6 +788,7 @@ $('#button-generate').on('click', function() {
     $(document).on('ajaxSuccess', (event, xhr, request, data) => {
         if (data?.success && new URL(request.url, document.baseURI).href === form.action) {
             history.dispatchEvent(new Event('ocn:settings-saved'));
+            form.dispatchEvent(new CustomEvent('ocn:seo-saved', {detail: request.data}));
         }
     });
 })();

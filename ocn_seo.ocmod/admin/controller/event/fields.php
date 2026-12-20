@@ -28,13 +28,23 @@ class Fields extends \Opencart\System\Engine\Controller {
 	 * @return void
 	 */
 	public function form(string &$route, array &$data, string &$output): void {
-		if (!$this->config->get('other_seo_status') || !$this->config->get('other_seo_fields')) {
+		if (!$this->config->get('other_seo_status')) {
 			return;
 		}
 
 		[$type, $entity] = $this->getEntity((string)preg_replace('/_form$/', '', $route));
 
 		if (!$type) {
+			return;
+		}
+
+		if (in_array($type, ['product', 'category'], true) && $this->user->hasPermission('modify', $entity['route'])
+			&& $this->user->hasPermission('modify', 'extension/ocn_seo/other/seo')
+			&& $this->user->hasPermission('access', 'extension/ocn_seo/other/seo')) {
+			$this->keyword($type, $output);
+		}
+
+		if (!$this->config->get('other_seo_fields')) {
 			return;
 		}
 
@@ -106,6 +116,28 @@ class Fields extends \Opencart\System\Engine\Controller {
 				$output = substr_replace($output, $this->load->view('extension/ocn_seo/other/fields_manufacturer', $view), $end, 0);
 			}
 		}
+	}
+
+	/** The form view already contains the rendered header when this event runs. */
+	private function keyword(string $type, string &$output): void {
+		$end = strpos($output, '</head>');
+		if ($end === false || !str_contains($output, 'name="' . $type . '_seo_url[') || str_contains($output, 'data-ocn-keyword=')) {
+			return;
+		}
+
+		$this->load->language('extension/ocn_seo/other/keyword', 'ocn_keyword');
+		$view = DIR_EXTENSION . 'ocn_seo/admin/view/';
+		$base = '../extension/ocn_seo/admin/view/';
+		$url = $this->url->link('extension/ocn_seo/other/seo.generator', ['user_token' => $this->session->data['user_token']], true);
+		$html = '<link rel="stylesheet" href="' . $base . 'stylesheet/keyword.css?v=' . filemtime($view . 'stylesheet/keyword.css') . '"/>';
+		$html .= '<script defer src="' . $base . 'javascript/keyword.js?v=' . filemtime($view . 'javascript/keyword.js') . '"';
+		$html .= ' data-ocn-keyword="' . $type . '" data-url="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '"';
+
+		foreach (['generate', 'confirm', 'missing', 'failed', 'changed', 'ready'] as $key) {
+			$html .= ' data-' . $key . '="' . htmlspecialchars($this->language->get('ocn_keyword_' . $key), ENT_QUOTES, 'UTF-8') . '"';
+		}
+
+		$output = substr_replace($output, $html . '></script>', $end, 0);
 	}
 
 	/**

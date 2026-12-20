@@ -1,4 +1,12 @@
 <?php
+$_['text_translit_compact'] = 'Compact (ё — e, щ — sch, х — h, ц — c, й — i): %s';
+$_['text_generator_done'] = 'URLs updated.';
+$_['error_generator_filter'] = 'Check the name, store, language and filters.';
+$_['error_generator_limit'] = 'Limit the selection to 5000 items including child categories.';
+$_['error_generator_stale'] = 'The data changed or the review expired. Compare again.';
+$_['error_generator_path'] = 'Check path lengths and duplicate URLs in the catalog.';
+$_['error_generator_permission'] = 'Enable SEO and verify permission to modify SEO and the selected catalog section.';
+$_['error_generator_save'] = 'Could not process the URLs. Check the database.';
 // Heading
 $_['heading_title']        = 'OCN: SEO';
 $_['tab_version'] = 'Version';

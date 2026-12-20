@@ -1,0 +1,9 @@
+#tab-seo .ocn-keyword-group { flex-wrap: wrap; }
+#tab-seo .ocn-keyword-group .form-control { flex: 1 1 10rem; min-width: 0; }
+#tab-seo .ocn-keyword-button { white-space: nowrap; }
+#tab-seo .ocn-keyword-button[aria-busy="true"] { cursor: wait; }
+#tab-seo .ocn-keyword-message:not(:empty) { margin: .35rem 0 .5rem; overflow-wrap: anywhere; }
+@media (max-width: 575px) {
+  #tab-seo .ocn-keyword-group .form-control { flex-basis: 0; border-start-end-radius: .375rem; border-end-end-radius: .375rem; }
+  #tab-seo .ocn-keyword-group .ocn-keyword-button { flex: 1 0 100%; margin: .35rem 0; border-radius: .375rem; min-height: 44px; }
+}

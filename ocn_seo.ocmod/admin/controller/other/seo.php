@@ -24,6 +24,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 	 * Items filled by one bulk request.
 	 */
 	private const CHUNK = 100;
+	private const SCHEMES = ['simple', 'gost', 'compact'];
 
 	/**
 	 * Index
@@ -76,13 +77,13 @@ class Seo extends \Opencart\System\Engine\Controller {
 
 		$data['other_seo_status'] = $this->config->get('other_seo_status');
 		$data['other_seo_autofill'] = $this->config->get('other_seo_autofill');
-		$data['other_seo_translit'] = $this->config->get('other_seo_translit') == 'gost' ? 'gost' : 'simple';
+		$data['other_seo_translit'] = $this->getScheme();
 
 		$example = $this->language->get('text_example_name');
 
 		$data['schemes'] = [];
 
-		foreach (['simple', 'gost'] as $scheme) {
+		foreach (self::SCHEMES as $scheme) {
 			$data['schemes'][] = [
 				'value' => $scheme,
 				'text'  => sprintf($this->language->get('text_translit_' . $scheme), Translit::slug($example, $scheme))
@@ -150,6 +151,20 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$data['setting'] = $this->url->link('setting/setting', 'user_token=' . $this->session->data['user_token']);
 
 		$data['missing_list'] = $this->getMissingList();
+		if ($data['can_modify']) {
+			$this->load->language('extension/ocn_seo/other/generator');
+			$this->load->model('localisation/language');
+			$this->load->model('catalog/category');
+			$data['generator_panel'] = $this->load->view('extension/ocn_seo/other/generator', [
+				'generator_url' => $this->url->link(self::ROUTE . '.generator', 'user_token=' . $this->session->data['user_token']),
+				'generator_stores' => array_merge([['store_id' => 0, 'name' => $this->config->get('config_name')]], $this->model_setting_store->getStores()),
+				'generator_languages' => $this->model_localisation_language->getLanguages(),
+				'generator_categories' => $this->user->hasPermission('access', 'catalog/category') ? $this->model_catalog_category->getCategories() : [],
+				'generator_scheme' => $this->getScheme(),
+				'generator_history' => $this->config->get('other_seo_status') && $this->config->get('other_seo_url_history'),
+				'generator_revision' => max(filemtime($view . 'javascript/generator.js'), filemtime($view . 'stylesheet/generator.css'))
+			]);
+		}
 		$data['redirect_list'] = $this->load->controller('extension/ocn_seo/event/redirect.getList');
 		$data['other_seo_redirect'] = $this->config->get('other_seo_redirect');
 		$data['not_found_list'] = $this->load->controller('extension/ocn_seo/event/redirect.getLog');
@@ -196,7 +211,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 			$this->model_setting_setting->editSetting('other_seo', [
 				'other_seo_status'         => !empty($this->request->post['other_seo_status']) ? '1' : '0',
 				'other_seo_autofill'       => !empty($this->request->post['other_seo_autofill']) ? '1' : '0',
-				'other_seo_translit'       => ($this->request->post['other_seo_translit'] ?? '') == 'gost' ? 'gost' : 'simple',
+				'other_seo_translit'       => in_array($this->request->post['other_seo_translit'] ?? '', self::SCHEMES, true) ? $this->request->post['other_seo_translit'] : 'simple',
 				'other_seo_sitemap_status' => !empty($this->request->post['other_seo_sitemap_status']) ? '1' : '0',
 				'other_seo_sitemap_image'  => !empty($this->request->post['other_seo_sitemap_image']) ? '1' : '0',
 				'other_seo_sitemap_limit'  => (string)min(50000, max(100, (int)($this->request->post['other_seo_sitemap_limit'] ?? 10000))),
@@ -528,12 +543,86 @@ class Seo extends \Opencart\System\Engine\Controller {
 	}
 
 	/**
-	 * Get Scheme
+	 * Generate a single segment or review and apply the requested catalog selection.
 	 *
-	 * @return string
+	 * @return void
 	 */
+	public function generator(): void {
+		$this->load->language('extension/ocn_seo/other/seo');
+		$this->response->addHeader('Content-Type: application/json');
+		$this->response->addHeader('Cache-Control: no-store');
+		$post = $this->request->post;
+		$token = $this->session->data['user_token'] ?? '';
+		$code = $post['code'] ?? '';
+		$action = $post['action'] ?? '';
+		try {
+			if (!$token || $token !== ($this->request->get['user_token'] ?? null) || ($this->request->server['REQUEST_METHOD'] ?? '') !== 'POST'
+				|| !in_array($code, ['product', 'category'], true) || !$this->config->get('other_seo_status')
+				|| !$this->user->hasPermission('access', self::ROUTE) || !$this->user->hasPermission('modify', self::ROUTE)
+				|| !$this->user->hasPermission('access', 'catalog/' . $code) || !$this->user->hasPermission('modify', 'catalog/' . $code)) {
+				throw new \RuntimeException('error_generator_permission');
+			}
+			$number = static function ($value): int {
+				if (!is_string($value) || !ctype_digit($value) || strlen($value) > 10) {
+					throw new \RuntimeException('error_generator_filter');
+				}
+				return (int)$value;
+			};
+			$store = $number($post['store_id'] ?? null);
+			$language = $number($post['language_id'] ?? null);
+			$this->load->model('extension/ocn_seo/other/generator');
+			$model = $this->model_extension_ocn_seo_other_generator;
+			$scheme = $this->getScheme();
+			if ($action === 'keyword') {
+				$name = $post['name'] ?? '';
+				if (!is_string($name) || $name === '' || mb_strlen($name, 'UTF-8') > 1024) {
+					throw new \RuntimeException('error_generator_filter');
+				}
+				$keyword = $model->keyword($code, $number($post['id'] ?? '0'), $name, $store, $language, $scheme);
+				if ($keyword === '') {
+					throw new \RuntimeException('error_generator_filter');
+				}
+				$json = ['keyword' => $keyword];
+			} else {
+				$ids = $post['ids'] ?? [];
+				if (!in_array($action, ['preview', 'apply'], true) || !is_array($ids) || count($ids) > 500
+					|| !in_array($post['missing'] ?? '', ['0', '1'], true) || !is_string($post['search'] ?? '')) {
+					throw new \RuntimeException('error_generator_filter');
+				}
+				$category = $number($post['category_id'] ?? '0');
+				if ($category && !$this->user->hasPermission('access', 'catalog/category')) {
+					throw new \RuntimeException('error_generator_permission');
+				}
+				$options = ['code' => $code, 'store_id' => $store, 'language_id' => $language, 'category_id' => $category,
+					'search' => html_entity_decode($post['search'] ?? '', ENT_QUOTES, 'UTF-8'), 'missing' => $post['missing'] === '1',
+					'ids' => array_map($number, $ids), 'page' => $number($post['page'] ?? '1')];
+				if ($action === 'apply') {
+					$review = $this->session->data['ocn_seo_review'] ?? [];
+					unset($this->session->data['ocn_seo_review']);
+					if (!$review || ($post['ticket'] ?? '') !== $review[0] || $review[1] < time() || $review[2] !== $this->user->getId()) {
+						throw new \RuntimeException('error_generator_stale');
+					}
+					$result = $model->plan($options, $scheme, true, $review[3]);
+					$this->clearSitemap();
+					$this->cache->delete('seo_url');
+					$json = ['success' => $this->language->get('text_generator_done'), 'changed' => $result['changed']];
+				} else {
+					$json = $model->plan($options, $scheme);
+					$json['ticket'] = bin2hex(random_bytes(24));
+					$this->session->data['ocn_seo_review'] = [$json['ticket'], time() + 600, $this->user->getId(), $json['fingerprint']];
+					unset($json['fingerprint']);
+				}
+			}
+		} catch (\Throwable $e) {
+			$key = preg_match('/^error_generator_[a-z]+$/D', $e->getMessage()) ? $e->getMessage() : 'error_generator_save';
+			$json = ['error' => $this->language->get($key)];
+		}
+		$this->response->setOutput(json_encode($json, JSON_INVALID_UTF8_SUBSTITUTE));
+	}
+
 	private function getScheme(): string {
-		return $this->config->get('other_seo_translit') == 'gost' ? 'gost' : 'simple';
+		$scheme = $this->config->get('other_seo_translit');
+		return in_array($scheme, self::SCHEMES, true) ? $scheme : 'simple';
 	}
 
 	/**
