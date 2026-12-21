@@ -481,7 +481,23 @@ class Seo extends \Opencart\System\Engine\Controller {
 	 * @return void
 	 */
 	public function fill(string &$route, array &$args): void {
-		if (!$this->config->get('other_seo_status') || !$this->config->get('other_seo_autofill')) {
+		if (!$this->config->get('other_seo_status')) {
+			return;
+		}
+
+		if (in_array($route, ['catalog/product.save', 'catalog/category.save'], true)) {
+			$type = $route === 'catalog/product.save' ? 'product' : 'category';
+			try {
+				$this->fillMetadata($type);
+			} catch (\Throwable $e) {
+				// Dispatch a normal OpenCart validation response instead of saving partial data.
+				$this->log->write('OCN SEO autofill: ' . get_class($e) . ' ' . basename($e->getFile()) . ':' . $e->getLine());
+				$route = self::ROUTE . '.metaError';
+				return;
+			}
+		}
+
+		if (!$this->config->get('other_seo_autofill')) {
 			return;
 		}
 
@@ -657,6 +673,34 @@ class Seo extends \Opencart\System\Engine\Controller {
 		return $_;
 	}
 
+	private function fillMetadata(string $type): void {
+		$post = $this->request->post;
+		$key = $type . '_description';
+		if (empty($post[$key]) || !is_array($post[$key]) || empty($post[$type . '_store'])
+			|| !is_array($post[$type . '_store']) || !$this->user->hasPermission('modify', 'catalog/' . $type)) {
+			return;
+		}
+		$stores = array_filter($post[$type . '_store'], static fn($id) => is_scalar($id) && ctype_digit((string)$id));
+		if (!$stores) {
+			return;
+		}
+		$this->load->model('extension/ocn_seo/other/meta_batch');
+		$options = ['type' => $type, 'store_id' => min(array_map('intval', $stores)), 'model' => (string)($post['model'] ?? '')];
+		foreach ($post[$key] as $language => $row) {
+			if (!is_array($row) || !ctype_digit((string)$language) || empty($row['name'])) {
+				continue;
+			}
+			$options['language_id'] = (int)$language;
+			$this->request->post[$key][$language] = $this->model_extension_ocn_seo_other_meta_batch->fillMissing($options, $row);
+		}
+	}
+
+	public function metaError(): void {
+		$this->load->language('extension/ocn_seo/other/audit');
+		$this->response->addHeader('Content-Type: application/json');
+		$this->response->setOutput(json_encode(['error' => ['warning' => $this->language->get('meta_too_long')]]));
+	}
+
 	public function metaBatch(): void {
 		$this->load->language('extension/ocn_seo/other/audit');
 		$this->response->addHeader('Content-Type: application/json');
@@ -670,7 +714,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 			}
 
 			$mode = $post['mode'] ?? '';
-			if (!in_array($mode, ['preview', 'apply', 'history', 'rollback'], true)) {
+			if (!in_array($mode, ['preview', 'apply', 'history', 'rollback', 'loadTemplate', 'saveTemplate'], true)) {
 				throw new \RuntimeException('error_meta_filter');
 			}
 			foreach (['store_id', 'language_id', 'page', 'batch_id'] as $key) {
@@ -699,6 +743,12 @@ class Seo extends \Opencart\System\Engine\Controller {
 					}
 					$options[$key] = html_entity_decode($post[$key], ENT_QUOTES, 'UTF-8');
 				}
+				if ($mode === 'loadTemplate' || $mode === 'saveTemplate') {
+					$options['auto'] = ($post['auto'] ?? '') === '1' ? 1 : 0;
+					$template = $mode === 'loadTemplate' ? $model->getTemplate($store, $language, $options['type']) : $model->saveTemplate($options);
+					$this->response->setOutput(json_encode(['template' => $template], JSON_INVALID_UTF8_SUBSTITUTE));
+					return;
+				}
 				if ($mode === 'preview') {
 					$data = $model->preview($options);
 					$data['pages'] = (int)ceil($data['total'] / $data['limit']);
@@ -722,7 +772,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 			$json = ['html' => $this->load->view('extension/ocn_seo/other/meta_batch', $data)];
 		} catch (\Throwable $e) {
 			$key = $e->getMessage();
-			if (!in_array($key, ['error_meta_permission', 'error_meta_filter', 'error_meta_template', 'error_meta_stale', 'error_meta_limit'], true)) {
+			if (!in_array($key, ['error_meta_permission', 'error_meta_filter', 'error_meta_template', 'error_meta_stale', 'error_meta_limit', 'error_meta_id'], true)) {
 				$key = 'error_meta_database';
 				$this->log->write('OCN SEO batch: ' . get_class($e) . ' ' . basename($e->getFile()) . ':' . $e->getLine());
 			}

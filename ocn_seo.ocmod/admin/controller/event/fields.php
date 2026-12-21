@@ -38,6 +38,17 @@ class Fields extends \Opencart\System\Engine\Controller {
 			return;
 		}
 
+		if (in_array($type, ['product', 'category'], true) && ($end = strpos($output, '</head>')) !== false) {
+			$this->load->model('extension/ocn_seo/other/meta_batch');
+			$rules = $this->model_extension_ocn_seo_other_meta_batch->activeTemplates($type);
+			if ($rules) {
+				$path = 'ocn_seo/admin/view/javascript/metadata.js';
+				$html = '<script defer src="../extension/' . $path . '?v=' . filemtime(DIR_EXTENSION . $path)
+					. '" data-type="' . $type . '" data-rules="' . htmlspecialchars(json_encode($rules), ENT_QUOTES, 'UTF-8') . '"></script>';
+				$output = substr_replace($output, $html, $end, 0);
+			}
+		}
+
 		if (in_array($type, ['product', 'category'], true) && $this->user->hasPermission('modify', $entity['route'])
 			&& $this->user->hasPermission('modify', 'extension/ocn_seo/other/seo')
 			&& $this->user->hasPermission('access', 'extension/ocn_seo/other/seo')) {

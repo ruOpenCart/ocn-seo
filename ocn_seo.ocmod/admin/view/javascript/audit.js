@@ -15,15 +15,46 @@
     const field = batch.querySelector('#meta-field');
     const title = batch.querySelector('#meta-title');
     const description = batch.querySelector('#meta-description');
-    const reset = () => {
-      output.replaceChildren();
-      title.disabled = field.value === 'description';
-      description.disabled = field.value === 'title';
+    const auto = batch.querySelector('#meta-auto');
+    const state = batch.querySelector('#meta-state');
+    const drafts = new Map();
+    const key = () => [store.value, lang.value, type.value].join(':');
+    let loaded = '';
+    const render = () => {
+      const canAuto = ['product', 'category'].includes(type.value);
+      batch.querySelector('#meta-auto-panel').hidden = !canAuto;
+      batch.querySelector('#meta-auto-types').hidden = canAuto;
+      if (!canAuto) auto.checked = false;
+      field.disabled = auto.disabled = loaded !== key();
+      title.disabled = field.disabled || field.value === 'description';
+      description.disabled = field.disabled || field.value === 'title';
+      batch.querySelector('[data-meta="saveTemplate"]').disabled = field.disabled;
+      batch.querySelector('[data-meta="preview"]').disabled = field.disabled;
     };
-    store.addEventListener('change', reset);
-    lang.addEventListener('change', reset);
-    batch.addEventListener('input', reset);
-    batch.addEventListener('change', reset);
+    const populate = (template, status) => {
+      loaded = key();
+      field.value = template.field;
+      title.value = template.title_template;
+      description.value = template.description_template;
+      auto.checked = !!template.auto;
+      state.textContent = state.dataset[status];
+      render();
+    };
+    const load = () => {
+      if (!batch.open || loaded === key()) return;
+      output.replaceChildren();
+      if (drafts.has(key())) return populate(drafts.get(key()), 'draft');
+      batch.querySelector('[data-meta="loadTemplate"]').click();
+    };
+    batch.addEventListener('toggle', load);
+    for (const select of [store, lang, type]) select.addEventListener('change', load);
+    batch.addEventListener('input', event => {
+      if (event.target === type || loaded !== key()) return;
+      output.replaceChildren();
+      drafts.set(key(), {field: field.value, title_template: title.value, description_template: description.value, auto: auto.checked});
+      state.textContent = state.dataset.draft;
+      render();
+    });
     batch.addEventListener('keydown', event => {
       if (event.key === 'Enter' && event.target.matches('input')) {
         event.preventDefault();
@@ -32,16 +63,22 @@
     });
     batch.addEventListener('click', async event => {
       const button = event.target.closest('[data-meta]');
-      if (!button || button.disabled || !busy.hidden || !progress.hidden) return;
+      if (!button || button.disabled || !busy.hidden) return;
       const mode = button.dataset.meta;
+      if (mode === 'loadTemplate') {
+        loaded = '';
+        state.textContent = '';
+        output.replaceChildren();
+      }
       if (mode === 'rollback' && !confirm(batch.dataset.confirm)) return;
       const body = new URLSearchParams({
-        mode, store_id: store.value, language_id: lang.value,
+        mode, store_id: store.value, language_id: lang.value, auto: auto.checked ? '1' : '0',
         type: type.value, field: field.value, title_template: title.value,
         description_template: description.value, page: button.dataset.page || '1',
         batch_id: button.dataset.id || '0', ticket: button.dataset.ticket || ''
       });
-      const controls = tab.querySelectorAll('button:enabled, select:enabled, input:enabled');
+      const controls = batch.querySelectorAll('button:enabled, select:enabled, input:enabled');
+      store.disabled = lang.disabled = true;
       controls.forEach(el => el.disabled = true);
       busy.hidden = false;
       let refresh = false;
@@ -49,6 +86,17 @@
         const response = await fetch(batch.dataset.endpoint, {method: 'POST', body, redirect: 'error'});
         if (!response.ok) throw new Error();
         const json = await response.json();
+        if (json.template) {
+          const t = json.template;
+          drafts.delete(key());
+          if (!t.saved) {
+            t.title_template = title.defaultValue;
+            t.description_template = description.defaultValue;
+          }
+          populate(t, mode === 'saveTemplate' ? 'saved' : (t.saved ? 'loaded' : 'default'));
+          output.replaceChildren();
+          return;
+        }
         if (!json.html) throw new Error(json.error || batch.dataset.error);
         output.innerHTML = json.html;
         refresh = mode === 'apply' || mode === 'rollback';
@@ -60,6 +108,8 @@
         output.replaceChildren(alert);
       } finally {
         controls.forEach(el => el.disabled = false);
+        store.disabled = lang.disabled = !progress.hidden;
+        render();
         busy.hidden = true;
       }
       if (button.dataset.page || refresh) output.scrollIntoView({block: 'center'});
@@ -68,7 +118,7 @@
   }
   tab.addEventListener('click', async event => {
     const button = event.target.closest('button[data-audit-filter]');
-    if (!button || button.disabled || !progress.hidden) return;
+    if (!button || button.disabled || !progress.hidden || (batch && !batch.querySelector('#meta-progress').hidden)) return;
     const body = new URLSearchParams({
       store_id: store.value, language_id: lang.value,
       filter: button.dataset.auditFilter, page: button.dataset.page || '1'
@@ -90,6 +140,7 @@
       results.replaceChildren(error);
     } finally {
       controls.forEach(el => el.disabled = false);
+      if (batch && !batch.querySelector('#meta-progress').hidden) store.disabled = lang.disabled = true;
       progress.hidden = true;
     }
   });

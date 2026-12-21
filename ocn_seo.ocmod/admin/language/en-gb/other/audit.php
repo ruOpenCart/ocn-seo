@@ -1,4 +1,15 @@
 <?php
+$_['meta_save_template'] = 'Save templates';
+$_['meta_auto'] = 'Fill empty fields when saving a record';
+$_['meta_auto_hint'] = 'Requires OCN SEO. If multiple stores are selected, the lowest store ID wins. New records have no {id}.';
+$_['meta_auto_types'] = 'Select Product or Category for automatic generation.';
+$_['meta_config_saved'] = 'Templates saved';
+$_['meta_config_default'] = 'Default templates';
+$_['meta_config_loaded'] = 'Saved templates';
+$_['meta_draft'] = 'Unsaved template changes';
+$_['meta_reload'] = 'Reload templates';
+$_['error_meta_id'] = 'Replace {id} with {name} for automatic generation. New records have no ID yet.';
+$_['meta_too_long'] = 'OCN SEO could not fill the metadata. Check the templates and output length (up to 255 characters), or enter values manually.';
 $_['meta_open'] = 'Fill missing titles and descriptions';
 $_['meta_scope'] = 'The store selects pages. Changes affect all stores using this translation. Existing values are preserved.';
 $_['meta_type'] = 'Page type';
