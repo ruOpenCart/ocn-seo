@@ -42,6 +42,7 @@ $db = new class extends DB {
 			$sql = "SELECT '$engine' AS engine FROM sqlite_master WHERE type='table' AND name='{$match[1]}'";
 		}
 		$sql = str_replace(['START TRANSACTION', ' FOR UPDATE', 'INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY', ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'], ['BEGIN', '', 'INTEGER PRIMARY KEY AUTOINCREMENT', ''], $sql);
+		$sql = str_replace('ON DUPLICATE KEY UPDATE', 'ON CONFLICT(store_id, language_id, type) DO UPDATE SET', $sql);
 		$q = $this->pdo->query($sql);
 		$this->changed = $q->rowCount();
 		$rows = $q->columnCount() ? $q->fetchAll(PDO::FETCH_ASSOC) : [];
@@ -142,4 +143,37 @@ for ($i=6; $i<=1006; $i++) {
 	}
 }
 expectError('limit', fn() => $model->preview($o));
+$product = ['type'=>'product', 'auto'=>1, 'title_template'=>'{name} {model} {store}', 'description_template'=>"Page '{name}'"] + $o;
+$row = ['name'=>'A &amp; B', 'meta_title'=>'&nbsp;', 'meta_description'=>''];
+verify(!$model->getTemplate(0,1,'product')['saved'] && !$model->activeTemplates('product'), 'No saved rules initially');
+verify($model->fillMissing($product, $row) === $row, 'No rule leaves input untouched');
+expectError('filter', fn() => $model->saveTemplate(['auto'=>1] + $o));
+expectError('filter', fn() => $model->saveTemplate(['type'=>'manufacturer','auto'=>1] + $o));
+expectError('id', fn() => $model->saveTemplate(['type'=>'category','auto'=>1] + $o));
+expectError('template', fn() => $model->saveTemplate(['type'=>'category'] + $product));
+verify($model->saveTemplate($o)['saved'] && !$model->activeTemplates('all'), 'Batch-only rule');
+$rule = $model->saveTemplate($product);
+verify($rule['auto'] && $rule === $model->getTemplate(0,1,'product'), 'Persisted automatic rule');
+verify(!$model->getTemplate(1,1,'product')['saved'] && !$model->getTemplate(0,2,'product')['saved'], 'Separate stores and languages');
+$category = ['type'=>'category', 'field'=>'title', 'auto'=>1] + $o;
+verify($model->saveTemplate($category)['description_template'] === $o['description_template'], 'Keep inactive template with ID');
+verify($model->fillMissing($category, $row) == ['meta_title'=>'A &amp; B — Demo &amp; Co'] + $row, 'New category without ID');
+$model->saveTemplate(['store_id'=>1,'language_id'=>2] + $product);
+$alternate = ['store_id'=>1,'language_id'=>2,'model'=>'M4'] + $product;
+verify($model->fillMissing($alternate, ['name'=>'Elsewhere'])['meta_title'] === 'Elsewhere M4 Shop', 'Same output as batch');
+$pdo->exec('UPDATE oc_language SET status=0 WHERE language_id=2');
+verify(!isset($model->activeTemplates('product')[1]) && $model->fillMissing($alternate, $row) === $row, 'Ignore disabled language');
+$pdo->exec('UPDATE oc_language SET status=1 WHERE language_id=2');
+$user->deny = ['modify:extension/ocn_seo/other/seo'];
+expectError('permission', fn() => $model->saveTemplate($product));
+verify($model->activeTemplates('product')[0][1]['store_name'] === 'Demo & Co', 'Plain store name for catalogue editors');
+$filled = $model->fillMissing(['title_template'=>'Ignored {name}', 'model'=>'X &amp; Y'] + $product, $row);
+verify($filled['meta_title'] === 'A &amp; B X &amp; Y Demo &amp; Co' && $filled['meta_description'] === 'Page &#039;A &amp; B&#039;', 'Saved template only, escape once');
+verify($model->fillMissing($product, ['meta_title'=>' Manual '] + $row)['meta_title'] === ' Manual ', 'Keep manual title');
+expectError('template', fn() => $model->fillMissing($product, ['name'=>str_repeat('a', 255)]));
+$user->deny = ['modify:catalog/product'];
+verify(!$model->activeTemplates('product') && $model->fillMissing($product, $row) === $row, 'Product rights required');
+$user->deny = [];
+$model->saveTemplate(['auto'=>0] + $product);
+verify($model->fillMissing($product, $row) === $row && $model->getTemplate(1,2,'product')['auto'], 'Disable one rule only');
 echo "Meta batch checks passed\n";

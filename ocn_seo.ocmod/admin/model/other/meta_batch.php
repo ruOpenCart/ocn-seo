@@ -12,6 +12,160 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 	private const LIMIT = 1000;
 	private const PAGE = 30;
 	private const HISTORY = 'ocn_seo_meta_batch';
+	private const TEMPLATES = 'ocn_seo_meta_template';
+
+	public function getTemplate(int $store, int $language, string $type): array {
+		$this->types($type);
+		$this->shop($store, $language);
+		$values = $this->readTemplate($store, $language, $type);
+		return [
+			'store_id' => $store, 'language_id' => $language, 'type' => $type,
+			'saved' => (bool)$values, 'auto' => !empty($values['auto']),
+			'field' => $values['field'] ?? 'both',
+			'title_template' => $values['title_template'] ?? '',
+			'description_template' => $values['description_template'] ?? ''
+		];
+	}
+
+	private function readTemplate(int $store, int $language, string $type): array {
+		if (!$this->engine(self::TEMPLATES)) {
+			return [];
+		}
+		return $this->db->query("SELECT `field`, title_template, description_template, `auto`
+			FROM `" . DB_PREFIX . self::TEMPLATES . "`
+			WHERE store_id = $store AND language_id = $language AND `type` = '$type'")->row;
+	}
+
+	public function saveTemplate(array $options): array {
+		$type = is_string($options['type'] ?? null) ? $options['type'] : '';
+		$this->types($type);
+		$store = filter_var($options['store_id'] ?? '', FILTER_VALIDATE_INT);
+		$language = filter_var($options['language_id'] ?? '', FILTER_VALIDATE_INT);
+		$auto = $options['auto'] ?? 0;
+		if ($store === false || $language === false || !in_array($auto, ['0', '1', 0, 1, false, true], true)
+			|| ($auto && !in_array($type, ['product', 'category'], true))) {
+			throw new RuntimeException('error_meta_filter');
+		}
+		$this->shop($store, $language);
+		$templates = $this->templates($options, $type);
+		if ($auto && str_contains(implode('', $templates), '{id}')) {
+			throw new RuntimeException('error_meta_id');
+		}
+
+		// Retain the unused template when only one field is enabled.
+		$values = [];
+		foreach (['title_template', 'description_template'] as $key) {
+			$value = $options[$key] ?? '';
+			if (!is_string($value) || mb_strlen($value) > 255 || str_contains($value, "\0")) {
+				throw new RuntimeException('error_meta_template');
+			}
+			$values[$key] = $this->quote($value);
+		}
+
+		$table = DB_PREFIX . self::TEMPLATES;
+		if (!$this->engine(self::TEMPLATES)) {
+			$this->db->query("CREATE TABLE IF NOT EXISTS `$table` (
+				store_id INT NOT NULL, language_id INT NOT NULL, `type` VARCHAR(16) NOT NULL,
+				`field` VARCHAR(16) NOT NULL, title_template VARCHAR(255) NOT NULL,
+				description_template VARCHAR(255) NOT NULL, `auto` TINYINT NOT NULL DEFAULT 0,
+				PRIMARY KEY (store_id, language_id, `type`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+		}
+		$field = $options['field'];
+		$auto = (int)$auto;
+		$this->db->query("INSERT INTO `$table` (store_id, language_id, `type`, `field`, title_template, description_template, `auto`)
+			VALUES ($store, $language, '$type', '$field', {$values['title_template']}, {$values['description_template']}, $auto)
+			ON DUPLICATE KEY UPDATE `field` = '$field', title_template = {$values['title_template']},
+			description_template = {$values['description_template']}, `auto` = $auto");
+		return $this->getTemplate($store, $language, $type);
+	}
+
+	public function activeTemplates(string $type): array {
+		if (!in_array($type, ['product', 'category'], true) || !$this->allowed('catalog/' . $type)
+			|| !$this->engine(self::TEMPLATES)) {
+			return [];
+		}
+
+		$p = DB_PREFIX;
+		$rows = $this->db->query("SELECT t.store_id, t.language_id, t.`field`, t.title_template, t.description_template, s.name
+			FROM `" . $p . self::TEMPLATES . "` t
+			JOIN `{$p}language` l ON l.language_id = t.language_id AND l.status = 1
+			LEFT JOIN `{$p}store` s ON s.store_id = t.store_id
+			WHERE t.`type` = '$type' AND t.`auto` = 1 AND (t.store_id = 0 OR s.store_id IS NOT NULL)")->rows;
+
+		$rules = [];
+		foreach ($rows as $row) {
+			$store = (int)$row['store_id'];
+			$templates = $this->templates($row, $type);
+			$rules[$store][(int)$row['language_id']] = [
+				'field' => $row['field'],
+				'title_template' => $templates['title'] ?? '',
+				'description_template' => $templates['description'] ?? '',
+				'store_name' => $this->plain($store ? $row['name'] : (string)$this->config->get('config_name'))
+			];
+		}
+		return $rules;
+	}
+
+	/** Use the saved rule before catalogue validation. Never trust template text from the catalogue form. */
+	public function fillMissing(array $options, array $row): array {
+		$type = $options['type'] ?? '';
+		$store = filter_var($options['store_id'] ?? '', FILTER_VALIDATE_INT);
+		$language = filter_var($options['language_id'] ?? '', FILTER_VALIDATE_INT);
+		if (!in_array($type, ['product', 'category'], true) || !$this->allowed('catalog/' . $type)
+			|| $store === false || $store < 0 || $language < 1 || !is_string($row['name'] ?? null)
+			|| $this->plain($row['name']) === '') {
+			return $row;
+		}
+		$rule = $this->activeTemplates($type)[$store][$language] ?? null;
+		if (!$rule) {
+			return $row;
+		}
+		$templates = [];
+		foreach (['title', 'description'] as $key) {
+			if ($rule[$key . '_template'] !== '') {
+				$templates[$key] = $rule[$key . '_template'];
+			}
+		}
+		$shop = $rule['store_name'];
+		$model = $options['model'] ?? '';
+		$changes = $this->generate($templates, $row, $shop, 0, is_string($model) ? $model : '');
+		foreach ($changes as $key => [, $new]) {
+			$row['meta_' . $key] = $new;
+		}
+		return $row;
+	}
+
+	private function shop(int $store, int $language, string $lock = ''): string {
+		$p = DB_PREFIX;
+		if ($store < 0 || $language < 1 || !$this->db->query("SELECT language_id FROM `{$p}language` WHERE language_id = $language AND status = 1" . $lock)->num_rows) {
+			throw new RuntimeException('error_meta_filter');
+		}
+		if (!$store) {
+			return (string)$this->config->get('config_name');
+		}
+		return $this->db->query("SELECT name FROM `{$p}store` WHERE store_id = $store" . $lock)->row['name'] ?? throw new RuntimeException('error_meta_filter');
+	}
+
+	private function generate(array $templates, array $row, string $shop, int $id, string $model): array {
+		$vars = ['{id}' => (string)$id, '{store}' => $shop, '{name}' => $this->plain($row['name']), '{model}' => $this->plain($model)];
+		$changes = [];
+		foreach ($templates as $key => $template) {
+			$old = $row['meta_' . $key] ?? '';
+			if (!is_string($old) || $this->plain($old) !== '') {
+				continue;
+			}
+			if (!$id && str_contains($template, '{id}')) {
+				throw new RuntimeException('error_meta_id');
+			}
+			$new = htmlspecialchars(trim(strtr($template, $vars)), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+			if ($new === '' || mb_strlen($new) > 255) {
+				throw new RuntimeException('error_meta_template');
+			}
+			$changes[$key] = [$old, $new];
+		}
+		return $changes;
+	}
 
 	public function preview(array $options): array {
 		return $this->run($options, null);
@@ -129,10 +283,7 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 				$transaction = true;
 			}
 			$lock = $apply ? ' FOR UPDATE' : '';
-			$shop = $store ? ($this->db->query("SELECT name FROM `{$p}store` WHERE store_id = $store" . $lock)->row['name'] ?? null) : $this->config->get('config_name');
-			if ($shop === null || !$this->db->query("SELECT language_id FROM `{$p}language` WHERE language_id = $language AND status = 1" . $lock)->num_rows) {
-				throw new RuntimeException('error_meta_filter');
-			}
+			$shop = $this->plain($this->shop($store, $language, $lock));
 
 			$items = $changes = [];
 			$hash = hash_init('sha256');
@@ -140,24 +291,7 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 			foreach ($types as $key) {
 				foreach ($this->rows($key, $store, $language, $lock) as $row) {
 					$id = (int)$row['id'];
-					$name = $this->plain($row['name']);
-					$vars = ['{id}' => (string)$id, '{store}' => $this->plain($shop), '{name}' => $name, '{model}' => $this->plain($row['model'])];
-					$fields = [];
-					$item = ['type' => $key, 'id' => $id, 'name' => $name];
-					foreach (['title', 'description'] as $field) {
-						$old = $row['meta_' . $field] ?? '';
-						$value = $this->plain($old);
-						$item['change_' . $field] = isset($templates[$field]) && $value === '';
-						if ($item['change_' . $field]) {
-							$value = trim(strtr($templates[$field], $vars));
-							$new = htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-							if ($value === '' || mb_strlen($new) > 255) {
-								throw new RuntimeException('error_meta_template');
-							}
-							$fields[$field] = [$old, $new];
-						}
-						$item[$field] = $value;
-					}
+					$fields = $this->generate($templates, $row, $shop, $id, $row['model']);
 					if (!$fields) {
 						continue;
 					}
@@ -168,6 +302,11 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 					$changes[] = [$key, $id, $insert, $fields];
 					hash_update($hash, serialize([$key, $row, $fields]));
 					if (count($changes) > ($page - 1) * self::PAGE && count($items) < self::PAGE) {
+						$item = ['type' => $key, 'id' => $id, 'name' => $this->plain($row['name'])];
+						foreach (['title', 'description'] as $field) {
+							$item['change_' . $field] = isset($fields[$field]);
+							$item[$field] = $this->plain($fields[$field][1] ?? $row['meta_' . $field] ?? '');
+						}
 						$items[] = $item;
 					}
 				}
