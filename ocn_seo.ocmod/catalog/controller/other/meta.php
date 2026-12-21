@@ -178,6 +178,11 @@ class Meta extends \Opencart\System\Engine\Controller {
 
 		if (!empty($data['ocn_seo_noindex'])) {
 			$tags[] = '<meta name="robots" content="noindex, follow"/>';
+		} elseif ($this->config->get('other_seo_canonical') && !empty($data['ocn_seo_canonical'])
+			&& !$this->config->get('ocn_seo_not_found_page') && !preg_match('/<link\b[^>]*\bhreflang\s*=/i', $output)) {
+			foreach ($this->alternates((string)$data['ocn_seo_canonical']) as $language => $url) {
+				$tags[] = '<link rel="alternate" hreflang="' . $this->escape($language) . '" href="' . $this->escape($url) . '"/>';
+			}
 		}
 
 		if ($this->config->get('other_seo_og') && !$this->config->get('ocn_seo_not_found_page')) {
@@ -195,6 +200,58 @@ class Meta extends \Opencart\System\Engine\Controller {
 		} elseif (stripos($output, '</head>') !== false) {
 			$output = substr_replace($output, $html . "\n", (int)stripos($output, '</head>'), 0);
 		}
+	}
+
+	/** A reciprocal set of translated, canonical pages. No guessed pagination in other languages. */
+	private function alternates(string $canonical): array {
+		$get = $this->request->get;
+		$route = $this->getRoute();
+		[$type, $id] = Fields::getPage($route, $get);
+
+		// The stock SEO rewriter looks up every slug using the current language only.
+		if (($this->config->get('config_seo_url') && !$this->config->get('other_seo_router'))
+			|| ($route !== 'common/home' && (!$type || !$id))
+			|| preg_grep('/^(?:page$|sort$|order$|limit$|filter|ocf_)/', array_keys($get))) {
+			return [];
+		}
+
+		$canonical = str_replace('&amp;', '&', $canonical);
+		$uri = (string)parse_url($canonical, PHP_URL_PATH);
+		$query = parse_url($canonical, PHP_URL_QUERY);
+		if ($uri . ($query !== null ? '?' . $query : '') !== ($this->request->server['REQUEST_URI'] ?? '')) {
+			return [];
+		}
+
+		$this->load->model('localisation/language');
+		$languages = $this->model_localisation_language->getLanguages();
+		if (count($languages) < 2) {
+			return [];
+		}
+
+		$this->load->model('extension/ocn_seo/other/alternates');
+		$translated = $this->model_extension_ocn_seo_other_alternates->getLanguageIds($type, $id);
+		$args = $type === 'category' ? '&path=' . $this->getCategoryPath((string)$id) : ($type ? '&' . $type . '_id=' . $id : '');
+		$urls = [];
+		foreach ($languages as $language) {
+			$code = $language['code'];
+			if (!in_array((int)$language['language_id'], $translated, true) || !preg_match('/^[a-z]{2,3}(?:-[a-z]{2})?$/iD', $code)) {
+				continue;
+			}
+			$url = $route === 'common/home' ? $this->getHomeUrl($code) : $this->link($route, 'language=' . $code . $args);
+			if (in_array($url, $urls, true)) {
+				return [];
+			}
+			$urls[$code] = $url;
+		}
+
+		if (count($urls) < 2 || ($urls[$this->config->get('config_language')] ?? '') !== $canonical) {
+			return [];
+		}
+		$default = $this->config->get('config_language_catalog');
+		if (isset($urls[$default])) {
+			$urls['x-default'] = $urls[$default];
+		}
+		return $urls;
 	}
 
 	/**
@@ -283,8 +340,8 @@ class Meta extends \Opencart\System\Engine\Controller {
 	 *
 	 * @return string
 	 */
-	private function getHomeUrl(): string {
-		$code = (string)$this->config->get('config_language');
+	private function getHomeUrl(?string $code = null): string {
+		$code ??= (string)$this->config->get('config_language');
 
 		if ($code == $this->config->get('config_language_catalog') &&
 			(!$this->config->get('config_seo_url') || !$this->config->get('other_seo_router') || $this->config->get('other_seo_url_language'))) {
