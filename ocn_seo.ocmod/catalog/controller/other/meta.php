@@ -13,6 +13,37 @@ use Opencart\Extension\OcnSeo\System\Library\Fields;
  * @package Opencart\Catalog\Controller\Extension\OcnSeo\Other
  */
 class Meta extends \Opencart\System\Engine\Controller {
+	private const LISTINGS = ['product/category', 'product/manufacturer.info', 'product/special', 'product/search', 'cms/blog'];
+
+	/** Observe the main listing's count, without querying products a second time. */
+	public function pagination(string &$route, array &$args): void {
+		$setting = $args[0] ?? [];
+		$page = (int)($this->request->get['page'] ?? 1);
+		$listing = $this->getRoute();
+		if ($page < 2 || !in_array($listing, self::LISTINGS, true)
+			|| !isset($setting['total'], $setting['limit'], $setting['page'], $setting['url'])
+			|| (int)$setting['page'] !== $page || (int)$setting['limit'] < 1 || !is_numeric($setting['total'])) {
+			return;
+		}
+
+		$url = str_replace('&amp;', '&', $setting['url']);
+		$path = parse_url($url, PHP_URL_PATH);
+		$current = parse_url($this->request->server['REQUEST_URI'] ?? '', PHP_URL_PATH);
+		parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
+		if (!$path || !$current || rawurldecode($path) !== rawurldecode($current)
+			|| ($query['page'] ?? '') !== '{page}' || ($query['route'] ?? $listing) !== $listing) {
+			return;
+		}
+		foreach (['path', 'manufacturer_id', 'topic_id', 'search', 'tag'] as $key) {
+			if (isset($query[$key]) && $query[$key] !== ($this->request->get[$key] ?? '')) {
+				return;
+			}
+		}
+		if ($page > ceil((int)$setting['total'] / (int)$setting['limit'])) {
+			$this->config->set('ocn_seo_missing_page', true);
+		}
+	}
+
 	/**
 	 * Event before the header view: title, description, canonical and the X-Robots-Tag header.
 	 *
@@ -33,7 +64,20 @@ class Meta extends \Opencart\System\Engine\Controller {
 		$this->load->language('extension/ocn_seo/other/seo', 'ocn_seo');
 
 		$page_route = $this->getRoute();
-		$page = (int)($this->request->get['page'] ?? 1);
+		$listing = in_array($page_route, self::LISTINGS, true);
+		$page = $listing ? max(1, (int)($this->request->get['page'] ?? 1)) : 1;
+		if ($page > 1 && $this->config->get('ocn_seo_missing_page') && !$this->config->get('ocn_seo_not_found_page')) {
+			$this->load->controller('extension/ocn_seo/other/redirect.missing');
+			$this->config->set('ocn_seo_not_found_page', true);
+			$this->response->addHeader(($this->request->server['SERVER_PROTOCOL'] ?? 'HTTP/1.1') . ' 404 Not Found');
+		}
+
+		if ($this->config->get('ocn_seo_not_found_page')) {
+			$data['links'] = array_filter((array)($data['links'] ?? []), fn(array $link): bool => !in_array($link['rel'] ?? '', ['canonical', 'prev', 'next'], true));
+			$data['ocn_seo_noindex'] = true;
+			$this->response->addHeader('X-Robots-Tag: noindex, follow');
+			return;
+		}
 
 		// SEO fields of the item the page shows: its noindex, the meta tags of a manufacturer.
 		$item_noindex = false;
@@ -74,7 +118,14 @@ class Meta extends \Opencart\System\Engine\Controller {
 		}
 
 		if ($this->config->get('other_seo_canonical')) {
-			$links = $this->getLinks($page_route, max(1, $page));
+			// Filtered or reordered page N need not even exist in the default listing.
+			$variant = $listing && (bool)preg_grep('/^(?:sort$|order$|limit$|filter|ocf_)/', array_keys($this->request->get));
+			$links = $this->getLinks($page_route, $variant ? 1 : $page);
+
+			if ($variant && $links) {
+				unset($links['prev'], $links['next']);
+				$data['links'] = array_filter((array)($data['links'] ?? []), fn(array $link): bool => !in_array($link['rel'] ?? '', ['prev', 'next'], true));
+			}
 
 			if ($links) {
 				$data['links'] = array_filter((array)($data['links'] ?? []), fn(array $link): bool => !isset($links[$link['rel'] ?? '']));
@@ -125,7 +176,7 @@ class Meta extends \Opencart\System\Engine\Controller {
 			$tags[] = '<meta name="robots" content="noindex, follow"/>';
 		}
 
-		if ($this->config->get('other_seo_og')) {
+		if ($this->config->get('other_seo_og') && !$this->config->get('ocn_seo_not_found_page')) {
 			$tags = array_merge($tags, $this->getOpenGraph($data));
 		}
 
@@ -171,11 +222,17 @@ class Meta extends \Opencart\System\Engine\Controller {
 				$path = $this->getCategoryPath((string)($this->request->get['path'] ?? ''));
 
 				return $path ? ['canonical' => $this->link('product/category', $language . '&path=' . $path . $paged)] : [];
+			case 'product/manufacturer.info':
+				$id = (int)($this->request->get['manufacturer_id'] ?? 0);
+
+				return $id ? ['canonical' => $this->link($route, $language . '&manufacturer_id=' . $id . $paged)] : [];
+			case 'product/special':
+				return ['canonical' => $this->link($route, $language . $paged)];
 			case 'cms/blog':
 				$topic_id = (int)($this->request->get['topic_id'] ?? 0);
 
 				if (!$topic_id) {
-					return [];
+					return ['canonical' => $this->link($route, $language . $paged)];
 				}
 
 				$links = ['canonical' => $this->link('cms/blog', $language . '&topic_id=' . $topic_id . $paged)];
@@ -252,7 +309,8 @@ class Meta extends \Opencart\System\Engine\Controller {
 
 		foreach ($this->getList('other_seo_noindex_params') as $pattern) {
 			foreach ($params as $param) {
-				if ($this->match($pattern, (string)$param)) {
+				// Existing stores use filter* for all filter parameters, including OCN Filters.
+				if ($this->match($pattern, (string)$param) || ($pattern === 'filter*' && str_starts_with((string)$param, 'ocf_'))) {
 					return true;
 				}
 			}
