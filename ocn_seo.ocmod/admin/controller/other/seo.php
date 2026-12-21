@@ -826,7 +826,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$post = $this->request->post;
 		$json = ['error' => $this->language->get('audit_error')];
 		try {
-			$filters = ['', 'missing_url', 'missing_title', 'missing_description', 'duplicate_url', 'duplicate_title', 'duplicate_description', 'links'];
+			$filters = ['', 'missing_url', 'missing_title', 'missing_description', 'missing_h1', 'duplicate_url', 'duplicate_title', 'duplicate_description', 'duplicate_h1', 'links'];
 			$filter = $post['filter'] ?? '';
 			if (!$token || ($this->request->get['user_token'] ?? '') !== $token || ($this->request->server['REQUEST_METHOD'] ?? '') !== 'POST'
 				|| !$this->user->hasPermission('access', self::ROUTE) || !in_array($filter, $filters, true)) {
@@ -861,6 +861,10 @@ class Seo extends \Opencart\System\Engine\Controller {
 				$route = $entities[$type]['route'];
 				$item['label'] = $this->language->get('audit_' . ($links ? $item['reason'] : $item['issue']));
 				$item['kind'] = $this->language->get('audit_' . $type);
+				$item['name'] = html_entity_decode($item['name'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+				if (isset($item['fallback'])) {
+					$item['value'] = html_entity_decode($item['value'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+				}
 				if ($this->user->hasPermission('access', $route)) {
 					$item['edit'] = $this->url->link($route . '.form', 'user_token=' . $token . '&' . $type . '_id=' . (int)$item['id'], true);
 				}
