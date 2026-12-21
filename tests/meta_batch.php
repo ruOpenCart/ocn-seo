@@ -37,7 +37,7 @@ $db = new class extends DB {
 	}
 	public function query(string $sql): object {
 		if (str_contains($sql, 'information_schema.TABLES')) {
-			preg_match("/TABLE_NAME = '([a-z_]+)'/", $sql, $match);
+			preg_match("/TABLE_NAME = '([a-z0-9_]+)'/", $sql, $match);
 			$engine = $match[1] === $this->nontransactional ? 'MyISAM' : 'InnoDB';
 			$sql = "SELECT '$engine' AS engine FROM sqlite_master WHERE type='table' AND name='{$match[1]}'";
 		}
@@ -84,7 +84,11 @@ $pdo->exec("INSERT INTO oc_product VALUES(2,0,'2020-01-01','M2'), (3,1,'2099-01-
 	INSERT INTO oc_product_description VALUES(2,1,'Hidden','',''),(3,1,'Future','',''),(4,1,'Elsewhere','',''),(5,1,'Fifth','','Existing')");
 $o = ['store_id' => 0, 'language_id' => 1, 'type' => 'all', 'field' => 'both', 'title_template' => '{name} — {store}', 'description_template' => "Page '{id}' {name}"];
 $read = static fn($sql) => $pdo->query($sql)->fetchColumn();
+$h1 = ['field'=>'all', 'h1_template'=>'Heading {name}'] + $o;
+$early = $model->preview($h1);
+verify($early['total'] === 7 && $early['items'][0]['change_h1'] && $early['items'][0]['h1'] === 'Heading A & B', 'H1 before setup');
 $first = $model->preview($o);
+verify(!$first['items'][0]['change_h1'], 'Both stays title and description');
 verify(count($first['items']) === 7 && $first['total'] === 7, 'Only published in store and language, all types');
 verify($first['items'][0]['description'] === "Page '1' A & B" && !$first['items'][0]['change_title'], 'Preview handles entities and existing text');
 verify(!$model->history(0,1) && !$read("SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'oc_ocn_%'"), 'Preview and history read only');
@@ -133,6 +137,38 @@ $brand = ['type'=>'manufacturer', 'field'=>'title'] + $o;
 $id = $model->apply($brand, $model->preview($brand)['ticket'])['batch_id'];
 $model->rollback($id,0,1);
 verify(!$read('SELECT COUNT(*) FROM oc_ocn_seo_description'), 'Remove only unchanged newly created manufacturer description');
+// All types share the extension table but must never share rows.
+$alt = ['type'=>'product', 'store_id'=>1, 'h1_template'=>'{model} {name}'] + $h1;
+foreach (['title_h1'=>[true,false], 'description_h1'=>[false,true], 'h1'=>[false,false], 'all'=>[true,true]] as $mode => [$title,$description]) {
+	$item = $model->preview(['field'=>$mode] + $alt)['items'][0];
+	verify($item['change_title'] === $title && $item['change_description'] === $description && $item['change_h1'] && $item['h1'] === 'M4 Elsewhere', $mode);
+}
+$article = "FROM oc_ocn_seo_description WHERE type='article' AND item_id=1 AND language_id=1";
+$pdo->exec("INSERT INTO oc_ocn_seo_description VALUES('article',1,1,'&nbsp;','Text','Title','Description','Keyword')");
+$preview = $model->preview($h1);
+$db->nontransactional = 'oc_ocn_seo_description';
+expectError('database', fn() => $model->apply($alt, $model->preview($alt)['ticket']));
+$db->nontransactional = '';
+$pdo->exec("UPDATE oc_ocn_seo_description SET meta_h1='Edited'");
+expectError('stale', fn() => $model->apply($h1, $preview['ticket']));
+$pdo->exec("UPDATE oc_ocn_seo_description SET meta_h1='&nbsp;'");
+$pdo->exec("CREATE TRIGGER abort_h1 BEFORE INSERT ON oc_ocn_seo_description BEGIN SELECT RAISE(ABORT,'test'); END");
+$history = $model->history(0,1);
+expectError('database', fn() => $model->apply($h1, $preview['ticket']));
+verify($model->history(0,1) === $history && $read('SELECT meta_description FROM oc_product_description WHERE product_id=1 AND language_id=1') === '&nbsp;', 'H1 failure rolls back core writes and journal');
+$pdo->exec('DROP TRIGGER abort_h1');
+$id = $model->apply($h1, $preview['ticket'])['batch_id'];
+verify($read('SELECT COUNT(*) FROM oc_ocn_seo_description') === 7 && $model->preview($h1)['total'] === 0, 'H1 across all types');
+verify($read("SELECT meta_title $article") === 'Title' && $read("SELECT meta_h1 $article") === 'Heading A &amp; B', 'Existing extra row retains its title');
+$pdo->exec("UPDATE oc_ocn_seo_description SET meta_h1='Manual H1' WHERE type='category';
+	UPDATE oc_topic_description SET meta_description='Manual SEO' WHERE language_id=1;
+	UPDATE oc_ocn_seo_description SET meta_keyword='Later' WHERE type='product' AND item_id=1");
+$rollback = $model->rollback($id,0,1);
+verify($rollback['skipped'] === 2 && $rollback['changed'] === 5, 'Skip whole pages on conflicts in either table');
+verify($read('SELECT meta_description FROM oc_category_description WHERE language_id=1') === 'Page &#039;1&#039; A &amp; B'
+	&& $read("SELECT meta_h1 FROM oc_ocn_seo_description WHERE type='topic'") === 'Heading A &amp; B', 'No partial undo');
+verify($read("SELECT meta_h1 $article") === '&nbsp;' && $read("SELECT description $article") === 'Text', 'Exact restore and preserve unrelated content');
+verify($read("SELECT meta_keyword FROM oc_ocn_seo_description WHERE type='product'") === 'Later' && $read('SELECT COUNT(*) FROM oc_ocn_seo_description') === 4, 'Keep new adjacent changes only');
 for ($i=6; $i<=1006; $i++) {
 	$pdo->exec("INSERT INTO oc_product VALUES($i,1,'2020-01-01','M');
 		INSERT INTO oc_product_to_store VALUES($i,0);
@@ -202,4 +238,16 @@ foreach (['manufacturer'=>'catalog/manufacturer', 'article'=>'cms/article', 'top
 	}
 	$user->deny = [];
 }
+$autoH1 = ['field'=>'all','h1_template'=>'Heading {name}'] + $product;
+expectError('id', fn() => $model->saveTemplate(['h1_template'=>'{id}'] + $autoH1));
+verify($model->saveTemplate($autoH1)['h1_template'] === 'Heading {name}', 'Save H1');
+verify($model->activeTemplates('product')[0][1]['h1_template'] === 'Heading {name}', 'H1 for editors');
+verify(!isset($model->fillMissing($product,$row)['meta_h1']), 'Missing H1 control stays missing');
+verify($model->fillMissing($product, ['meta_h1'=>'Manual'] + $row)['meta_h1'] === 'Manual', 'Preserve H1');
+verify($model->fillMissing($product, ['meta_h1'=>''] + $row)['meta_h1'] === 'Heading A &amp; B', 'Auto H1');
+$pdo->exec("CREATE TRIGGER abort_template BEFORE UPDATE ON oc_ocn_seo_meta_template_h1 BEGIN SELECT RAISE(ABORT,'test'); END");
+expectError('database', fn() => $model->saveTemplate(['field'=>'h1'] + $autoH1));
+verify($model->getTemplate(0,1,'product')['field'] === 'all', 'Atomic settings');
+$pdo->exec('DROP TRIGGER abort_template');
+verify($model->saveTemplate($product)['h1_template'] === 'Heading {name}' && $model->activeTemplates('product')[0][1]['h1_template'] === '', 'Older requests preserve disabled H1');
 echo "Meta batch checks passed\n";

@@ -13,6 +13,12 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 	private const PAGE = 30;
 	private const HISTORY = 'ocn_seo_meta_batch';
 	private const TEMPLATES = 'ocn_seo_meta_template';
+	private const H1_TEMPLATES = 'ocn_seo_meta_template_h1';
+	private const FIELDS = [
+		'title' => ['title'], 'description' => ['description'], 'h1' => ['h1'],
+		'both' => ['title', 'description'], 'title_h1' => ['title', 'h1'],
+		'description_h1' => ['description', 'h1'], 'all' => ['title', 'description', 'h1']
+	];
 
 	public function getTemplate(int $store, int $language, string $type): array {
 		$this->types($type);
@@ -23,7 +29,8 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 			'saved' => (bool)$values, 'auto' => !empty($values['auto']),
 			'field' => $values['field'] ?? 'both',
 			'title_template' => $values['title_template'] ?? '',
-			'description_template' => $values['description_template'] ?? ''
+			'description_template' => $values['description_template'] ?? '',
+			'h1_template' => $values['h1_template'] ?? ''
 		];
 	}
 
@@ -31,9 +38,19 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 		if (!$this->engine(self::TEMPLATES)) {
 			return [];
 		}
-		return $this->db->query("SELECT `field`, title_template, description_template, `auto`
-			FROM `" . DB_PREFIX . self::TEMPLATES . "`
-			WHERE store_id = $store AND language_id = $language AND `type` = '$type'")->row;
+		return $this->db->query($this->templateSource() . "
+			WHERE t.store_id = $store AND t.language_id = $language AND t.`type` = '$type'")->row;
+	}
+
+	private function templateSource(bool $store_name = false): string {
+		$select = $store_name ? 't.*, s.name' : 't.*';
+		$from = "`" . DB_PREFIX . self::TEMPLATES . "` t";
+		if ($this->engine(self::H1_TEMPLATES)) {
+			$select .= ', h.h1_template';
+			$from .= " LEFT JOIN `" . DB_PREFIX . self::H1_TEMPLATES . "` h
+				ON h.store_id = t.store_id AND h.language_id = t.language_id AND h.`type` = t.`type`";
+		}
+		return "SELECT $select FROM $from";
 	}
 
 	public function saveTemplate(array $options): array {
@@ -54,7 +71,7 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 
 		// Retain the unused template when only one field is enabled.
 		$values = [];
-		foreach (['title_template', 'description_template'] as $key) {
+		foreach (['title_template', 'description_template', 'h1_template'] as $key) {
 			$value = $options[$key] ?? '';
 			if (!is_string($value) || mb_strlen($value) > 255 || str_contains($value, "\0")) {
 				throw new RuntimeException('error_meta_template');
@@ -71,12 +88,35 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 				PRIMARY KEY (store_id, language_id, `type`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 		}
+		$with_h1 = array_key_exists('h1_template', $options);
+		$h1_table = DB_PREFIX . self::H1_TEMPLATES;
+		if ($with_h1 && !$this->engine(self::H1_TEMPLATES)) {
+			$this->db->query("CREATE TABLE IF NOT EXISTS `$h1_table` (
+				store_id INT NOT NULL, language_id INT NOT NULL, `type` VARCHAR(16) NOT NULL,
+				h1_template VARCHAR(255) NOT NULL, PRIMARY KEY (store_id, language_id, `type`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+		}
+		if (strcasecmp($this->engine(self::TEMPLATES), 'InnoDB') !== 0
+			|| ($with_h1 && strcasecmp($this->engine(self::H1_TEMPLATES), 'InnoDB') !== 0)) {
+			throw new RuntimeException('error_meta_database');
+		}
 		$field = $options['field'];
 		$auto = (int)$auto;
-		$this->db->query("INSERT INTO `$table` (store_id, language_id, `type`, `field`, title_template, description_template, `auto`)
-			VALUES ($store, $language, '$type', '$field', {$values['title_template']}, {$values['description_template']}, $auto)
-			ON DUPLICATE KEY UPDATE `field` = '$field', title_template = {$values['title_template']},
-			description_template = {$values['description_template']}, `auto` = $auto");
+		$this->db->query('START TRANSACTION');
+		try {
+			$this->db->query("INSERT INTO `$table` (store_id, language_id, `type`, `field`, title_template, description_template, `auto`)
+				VALUES ($store, $language, '$type', '$field', {$values['title_template']}, {$values['description_template']}, $auto)
+				ON DUPLICATE KEY UPDATE `field` = '$field', title_template = {$values['title_template']},
+				description_template = {$values['description_template']}, `auto` = $auto");
+			if ($with_h1) {
+				$this->db->query("INSERT INTO `$h1_table` (store_id, language_id, `type`, h1_template)
+					VALUES ($store, $language, '$type', {$values['h1_template']})
+					ON DUPLICATE KEY UPDATE h1_template = {$values['h1_template']}");
+			}
+			$this->db->query('COMMIT');
+		} catch (\Throwable $e) {
+			$this->failure($e, true);
+		}
 		return $this->getTemplate($store, $language, $type);
 	}
 
@@ -86,8 +126,7 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 		}
 
 		$p = DB_PREFIX;
-		$rows = $this->db->query("SELECT t.store_id, t.language_id, t.`field`, t.title_template, t.description_template, s.name
-			FROM `" . $p . self::TEMPLATES . "` t
+		$rows = $this->db->query($this->templateSource(true) . "
 			JOIN `{$p}language` l ON l.language_id = t.language_id AND l.status = 1
 			LEFT JOIN `{$p}store` s ON s.store_id = t.store_id
 			WHERE t.`type` = '$type' AND t.`auto` = 1 AND (t.store_id = 0 OR s.store_id IS NOT NULL)")->rows;
@@ -100,6 +139,7 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 				'field' => $row['field'],
 				'title_template' => $templates['title'] ?? '',
 				'description_template' => $templates['description'] ?? '',
+				'h1_template' => $templates['h1'] ?? '',
 				'store_name' => $this->plain($store ? $row['name'] : (string)$this->config->get('config_name'))
 			];
 		}
@@ -125,8 +165,8 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 			return $row;
 		}
 		$templates = [];
-		foreach (['title', 'description'] as $key) {
-			if ($rule[$key . '_template'] !== '') {
+		foreach (self::FIELDS[$rule['field']] as $key) {
+			if ($key !== 'h1' || array_key_exists('meta_h1', $row)) {
 				$templates[$key] = $rule[$key . '_template'];
 			}
 		}
@@ -208,7 +248,7 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 
 	private function templates(array $options, string $type): array {
 		$field = $options['field'] ?? '';
-		if (!in_array($field, ['title', 'description', 'both'], true)) {
+		if (!is_string($field) || !isset(self::FIELDS[$field])) {
 			throw new RuntimeException('error_meta_filter');
 		}
 		$tags = ['{name}', '{id}', '{store}'];
@@ -216,16 +256,14 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 			$tags[] = '{model}';
 		}
 		$result = [];
-		foreach (['title', 'description'] as $key) {
-			if ($field === 'both' || $field === $key) {
-				$value = $options[$key . '_template'] ?? '';
-				$template = is_string($value) ? $this->plain($value) : '';
-				if (!preg_match('/\{(?:name|id)\}/', $template) || mb_strlen($template) > 255
-					|| preg_match('/[{}<>\x00-\x1f]/', str_replace($tags, '', $template))) {
-					throw new RuntimeException('error_meta_template');
-				}
-				$result[$key] = $template;
+		foreach (self::FIELDS[$field] as $key) {
+			$value = $options[$key . '_template'] ?? '';
+			$template = is_string($value) ? $this->plain($value) : '';
+			if (!preg_match('/\{(?:name|id)\}/', $template) || mb_strlen($template) > 255
+				|| preg_match('/[{}<>\x00-\x1f]/', str_replace($tags, '', $template))) {
+				throw new RuntimeException('error_meta_template');
 			}
+			$result[$key] = $template;
 		}
 		return $result;
 	}
@@ -247,7 +285,7 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 	}
 
 	// Run DDL before START TRANSACTION. An implicit commit would defeat atomic history and rollback.
-	private function prepare(array $types, bool $create): void {
+	private function prepare(array $types, bool $create, bool $h1): void {
 		if ($create && !$this->engine(self::HISTORY)) {
 			$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . self::HISTORY . "` (
 				batch_id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -257,10 +295,14 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 				payload MEDIUMTEXT NOT NULL
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 		}
-		if ($create && in_array('manufacturer', $types, true) && !$this->engine('ocn_seo_description')) {
+		$tables = [self::HISTORY, ...array_map([$this, 'table'], $types)];
+		if ($h1) {
+			$tables[] = 'ocn_seo_description';
+		}
+		if ($create && in_array('ocn_seo_description', $tables, true) && !$this->engine('ocn_seo_description')) {
 			new Fields($this->db);
 		}
-		foreach ([self::HISTORY, ...array_map([$this, 'table'], $types)] as $table) {
+		foreach (array_unique($tables) as $table) {
 			if (strcasecmp($this->engine($table), 'InnoDB') !== 0) {
 				throw new RuntimeException('error_meta_database');
 			}
@@ -285,7 +327,7 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 		$transaction = false;
 		try {
 			if ($apply) {
-				$this->prepare($types, true);
+				$this->prepare($types, true, isset($templates['h1']));
 				$this->db->query('START TRANSACTION');
 				$transaction = true;
 			}
@@ -305,12 +347,13 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 					if (count($changes) >= self::LIMIT) {
 						throw new RuntimeException('error_meta_limit');
 					}
-					$insert = $key === 'manufacturer' && $row['existing'] === null;
+					// The insertion bit always refers to the extension row, as in pre-H1 manufacturer history.
+					$insert = ($key === 'manufacturer' || isset($fields['h1'])) && $row['existing'] === null;
 					$changes[] = [$key, $id, $insert, $fields];
 					hash_update($hash, serialize([$key, $row, $fields]));
 					if (count($changes) > ($page - 1) * self::PAGE && count($items) < self::PAGE) {
 						$item = ['type' => $key, 'id' => $id, 'name' => $this->plain($row['name'])];
-						foreach (['title', 'description'] as $field) {
+						foreach (self::FIELDS['all'] as $field) {
 							$item['change_' . $field] = isset($fields[$field]);
 							$item[$field] = $this->plain($fields[$field][1] ?? $row['meta_' . $field] ?? '');
 						}
@@ -353,17 +396,16 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 		$name = $type === 'information' ? 'd.title' : 'd.name';
 		$model = $type === 'product' ? 'i.model' : "''";
 		$filter = ' AND i.status = 1' . ($type === 'product' ? ' AND i.date_available <= NOW()' : '');
-		$columns = "d.$id AS existing, d.meta_title, d.meta_description";
-		$join = "JOIN `{$p}{$type}_description` d ON d.$id = i.$id AND d.language_id = $language";
+		$extra = $this->engine('ocn_seo_description');
+		$columns = $extra ? 'e.item_id AS existing, e.meta_h1' : 'NULL AS existing, NULL AS meta_h1';
+		$join = $extra ? "LEFT JOIN `{$p}ocn_seo_description` e ON e.type = '$type' AND e.item_id = i.$id AND e.language_id = $language" : '';
 		if ($type === 'manufacturer') {
 			$name = 'i.name';
 			$filter = '';
-			$columns = 'NULL AS existing, NULL AS meta_title, NULL AS meta_description';
-			$join = '';
-			if ($this->engine('ocn_seo_description')) {
-				$columns = 'd.item_id AS existing, d.meta_title, d.meta_description';
-				$join = "LEFT JOIN `{$p}ocn_seo_description` d ON d.type = 'manufacturer' AND d.item_id = i.$id AND d.language_id = $language";
-			}
+			$columns .= $extra ? ', e.meta_title, e.meta_description' : ', NULL AS meta_title, NULL AS meta_description';
+		} else {
+			$columns .= ', d.meta_title, d.meta_description';
+			$join .= " JOIN `{$p}{$type}_description` d ON d.$id = i.$id AND d.language_id = $language";
 		}
 		$cursor = 0;
 		do {
@@ -379,45 +421,57 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 
 	/** Compare only the fields this batch changed. Skip a whole page on any conflict. */
 	private function write(string $type, int $id, int $language, bool $insert, array $fields, bool $undo): bool {
-		$table = '`' . DB_PREFIX . $this->table($type) . '`';
-		$where = ($type === 'manufacturer' ? "`type` = 'manufacturer' AND item_id" : $type . '_id') . " = $id AND language_id = $language";
-		if ($undo) {
-			$extra = $insert ? ', meta_h1, description, meta_keyword' : '';
-			$row = $this->db->query("SELECT meta_title, meta_description$extra FROM $table WHERE $where FOR UPDATE")->row;
-			if (!$row) {
-				return false;
-			}
-		}
-
-		$assignments = [];
-		foreach ($fields as $key => [$old, $new]) {
-			if (!in_array($key, ['title', 'description'], true)) {
+		$groups = [];
+		foreach ($fields as $key => $pair) {
+			if (!in_array($key, self::FIELDS['all'], true)) {
 				throw new RuntimeException('error_meta_database');
 			}
-			$column = 'meta_' . $key;
-			if ($undo && $row[$column] !== $new) {
-				return false;
-			}
-			$assignments[] = $column . ' = ' . $this->quote($undo ? $old : $new);
-			if ($undo) {
-				unset($row[$column]);
-			}
+			$groups[$key === 'h1' ? 'ocn_seo_description' : $this->table($type)][$key] = $pair;
 		}
 
-		if ($insert && !$undo) {
-			$title = $this->quote($fields['title'][1] ?? '');
-			$description = $this->quote($fields['description'][1] ?? '');
-			$sql = "INSERT INTO $table (`type`, item_id, language_id, meta_h1, description, meta_title, meta_description, meta_keyword)
-				VALUES ('manufacturer', $id, $language, '', '', $title, $description, '')";
-		} elseif ($insert && !array_filter($row, static fn($value) => $value !== '')) {
-			// Remove a newly created row only if no other fields have since been populated.
-			$sql = "DELETE FROM $table WHERE $where";
-		} else {
-			$sql = "UPDATE $table SET " . implode(', ', $assignments) . " WHERE $where";
+		// Check both tables before the first write, so a conflict never restores half a page.
+		$queries = [];
+		foreach ($groups as $name => $group) {
+			$extra = $name === 'ocn_seo_description';
+			$table = '`' . DB_PREFIX . $name . '`';
+			$where = ($extra ? "`type` = '$type' AND item_id" : $type . '_id') . " = $id AND language_id = $language";
+			if ($undo) {
+				$columns = $extra ? 'meta_h1, description, meta_keyword, meta_title, meta_description' : 'meta_title, meta_description';
+				$row = $this->db->query("SELECT $columns FROM $table WHERE $where FOR UPDATE")->row;
+				if (!$row) {
+					return false;
+				}
+			}
+
+			$assignments = [];
+			foreach ($group as $key => [$old, $new]) {
+				$column = 'meta_' . $key;
+				if ($undo) {
+					if ($row[$column] !== $new) {
+						return false;
+					}
+					unset($row[$column]);
+				}
+				$assignments[] = $column . ' = ' . $this->quote($undo ? $old : $new);
+			}
+
+			if ($extra && $insert && !$undo) {
+				$title = $this->quote($group['title'][1] ?? '');
+				$description = $this->quote($group['description'][1] ?? '');
+				$h1 = $this->quote($group['h1'][1] ?? '');
+				$queries[] = "INSERT INTO $table (`type`, item_id, language_id, meta_h1, description, meta_title, meta_description, meta_keyword)
+					VALUES ('$type', $id, $language, $h1, '', $title, $description, '')";
+			} elseif ($extra && $insert && !array_filter($row, static fn($value) => $value !== '')) {
+				$queries[] = "DELETE FROM $table WHERE $where";
+			} else {
+				$queries[] = "UPDATE $table SET " . implode(', ', $assignments) . " WHERE $where";
+			}
 		}
-		$this->db->query($sql);
-		if ($this->db->countAffected() !== 1) {
-			throw new RuntimeException('error_meta_stale');
+		foreach ($queries as $sql) {
+			$this->db->query($sql);
+			if ($this->db->countAffected() !== 1) {
+				throw new RuntimeException('error_meta_stale');
+			}
 		}
 		return true;
 	}
@@ -466,7 +520,7 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 			if (array_diff($used, $types)) {
 				throw new RuntimeException('error_meta_permission');
 			}
-			$this->prepare($used, false);
+			$this->prepare($used, false, (bool)array_column(array_column($rows, 3), 'h1'));
 			$changed = $skipped = 0;
 			foreach ($rows as [$type, $id, $insert, $fields]) {
 				if ($this->write($type, $id, $language_id, $insert, $fields, true)) {
