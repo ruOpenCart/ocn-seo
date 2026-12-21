@@ -43,7 +43,7 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 		$language = filter_var($options['language_id'] ?? '', FILTER_VALIDATE_INT);
 		$auto = $options['auto'] ?? 0;
 		if ($store === false || $language === false || !in_array($auto, ['0', '1', 0, 1, false, true], true)
-			|| ($auto && !in_array($type, ['product', 'category'], true))) {
+			|| ($auto && $type === 'all')) {
 			throw new RuntimeException('error_meta_filter');
 		}
 		$this->shop($store, $language);
@@ -81,8 +81,7 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 	}
 
 	public function activeTemplates(string $type): array {
-		if (!in_array($type, ['product', 'category'], true) || !$this->allowed('catalog/' . $type)
-			|| !$this->engine(self::TEMPLATES)) {
+		if (!$this->canEdit($type) || !$this->engine(self::TEMPLATES)) {
 			return [];
 		}
 
@@ -112,9 +111,13 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 		$type = $options['type'] ?? '';
 		$store = filter_var($options['store_id'] ?? '', FILTER_VALIDATE_INT);
 		$language = filter_var($options['language_id'] ?? '', FILTER_VALIDATE_INT);
-		if (!in_array($type, ['product', 'category'], true) || !$this->allowed('catalog/' . $type)
-			|| $store === false || $store < 0 || $language < 1 || !is_string($row['name'] ?? null)
-			|| $this->plain($row['name']) === '') {
+		$name = match ($type) {
+			'manufacturer' => $options['name'] ?? '',
+			'information' => $row['title'] ?? '',
+			default => $row['name'] ?? ''
+		};
+		if (!is_string($type) || $store === false || $store < 0 || $language < 1
+			|| !is_string($name) || $this->plain($name) === '') {
 			return $row;
 		}
 		$rule = $this->activeTemplates($type)[$store][$language] ?? null;
@@ -129,7 +132,7 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 		}
 		$shop = $rule['store_name'];
 		$model = $options['model'] ?? '';
-		$changes = $this->generate($templates, $row, $shop, 0, is_string($model) ? $model : '');
+		$changes = $this->generate($templates, ['name' => $name] + $row, $shop, 0, is_string($model) ? $model : '');
 		foreach ($changes as $key => [, $new]) {
 			$row['meta_' . $key] = $new;
 		}
@@ -179,6 +182,11 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 		return $this->user->hasPermission('access', $route) && $this->user->hasPermission('modify', $route);
 	}
 
+	private function canEdit(string $type): bool {
+		$prefix = in_array($type, ['article', 'topic'], true) ? 'cms/' : 'catalog/';
+		return in_array($type, self::TYPES, true) && $this->allowed($prefix . $type);
+	}
+
 	private function types(string $type): array {
 		if (!$this->allowed(self::ROUTE)) {
 			throw new RuntimeException('error_meta_permission');
@@ -188,8 +196,7 @@ class MetaBatch extends \Opencart\System\Engine\Model {
 		}
 		$types = [];
 		foreach (self::TYPES as $key) {
-			$route = (in_array($key, ['article', 'topic'], true) ? 'cms/' : 'catalog/') . $key;
-			if (($type === 'all' || $type === $key) && $this->allowed($route)) {
+			if (($type === 'all' || $type === $key) && $this->canEdit($key)) {
 				$types[] = $key;
 			}
 		}

@@ -148,7 +148,7 @@ $row = ['name'=>'A &amp; B', 'meta_title'=>'&nbsp;', 'meta_description'=>''];
 verify(!$model->getTemplate(0,1,'product')['saved'] && !$model->activeTemplates('product'), 'No saved rules initially');
 verify($model->fillMissing($product, $row) === $row, 'No rule leaves input untouched');
 expectError('filter', fn() => $model->saveTemplate(['auto'=>1] + $o));
-expectError('filter', fn() => $model->saveTemplate(['type'=>'manufacturer','auto'=>1] + $o));
+expectError('id', fn() => $model->saveTemplate(['type'=>'manufacturer','auto'=>1] + $o));
 expectError('id', fn() => $model->saveTemplate(['type'=>'category','auto'=>1] + $o));
 expectError('template', fn() => $model->saveTemplate(['type'=>'category'] + $product));
 verify($model->saveTemplate($o)['saved'] && !$model->activeTemplates('all'), 'Batch-only rule');
@@ -176,4 +176,30 @@ verify(!$model->activeTemplates('product') && $model->fillMissing($product, $row
 $user->deny = [];
 $model->saveTemplate(['auto'=>0] + $product);
 verify($model->fillMissing($product, $row) === $row && $model->getTemplate(1,2,'product')['auto'], 'Disable one rule only');
+
+foreach (['manufacturer'=>'catalog/manufacturer', 'article'=>'cms/article', 'topic'=>'cms/topic', 'information'=>'catalog/information'] as $type => $route) {
+	$settings = ['type'=>$type, 'language_id'=>2, 'auto'=>1, 'title_template'=>'Title {name}', 'description_template'=>'About {name}'] + $o;
+	$model->saveTemplate($settings);
+	$options = ['type'=>$type, 'language_id'=>2, 'store_id'=>0];
+	$input = ['meta_description'=>'Manual', 'description'=>'Keep'];
+	if ($type === 'manufacturer') {
+		$options['name'] = 'A &amp; B';
+	} else {
+		$input[$type === 'information' ? 'title' : 'name'] = 'A &amp; B';
+	}
+	$user->deny = ['access:extension/ocn_seo/other/seo', 'modify:extension/ocn_seo/other/seo'];
+	verify($model->activeTemplates($type)[0][2]['field'] === 'both', "$type rules for editors");
+	verify($model->fillMissing($options, $input) === $input + ['meta_title'=>'Title A &amp; B'], "$type title only, preserve other fields");
+	$input['meta_title'] = 'Manual';
+	$input['meta_description'] = '';
+	verify($model->fillMissing($options, $input) === ['meta_description'=>'About A &amp; B'] + $input, "$type manual title");
+	verify($model->fillMissing(['language_id'=>1] + $options, $input) === $input, "$type language without rule");
+	verify($model->fillMissing(['store_id'=>1] + $options, $input) === $input, "$type store without rule");
+	foreach (['access', 'modify'] as $permission) {
+		$user->deny = ["$permission:$route"];
+		verify(!$model->activeTemplates($type) && $model->fillMissing($options, $input) === $input, "$type missing $permission");
+		expectError('permission', fn() => $model->saveTemplate($settings));
+	}
+	$user->deny = [];
+}
 echo "Meta batch checks passed\n";
