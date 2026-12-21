@@ -15,6 +15,7 @@
     const field = batch.querySelector('#meta-field');
     const title = batch.querySelector('#meta-title');
     const description = batch.querySelector('#meta-description');
+    const h1 = batch.querySelector('#meta-h1');
     const auto = batch.querySelector('#meta-auto');
     const state = batch.querySelector('#meta-state');
     const drafts = new Map();
@@ -27,8 +28,14 @@
       batch.querySelector('#meta-auto-types').hidden = canAuto;
       if (!canAuto) auto.checked = false;
       field.disabled = auto.disabled = loaded !== key();
-      title.disabled = field.disabled || field.value === 'description';
-      description.disabled = field.disabled || field.value === 'title';
+      const selected = field.value.split('_');
+      for (const [key, input] of Object.entries({title, description, h1})) {
+        const show = field.value === 'all' || (field.value === 'both' && key !== 'h1') || selected.includes(key);
+        input.disabled = field.disabled || !show;
+        input.parentElement.hidden = !show;
+        input.parentElement.classList.toggle('col-md-6', show && key !== 'h1' && ['all', 'both'].includes(field.value));
+        input.parentElement.classList.add('col-12');
+      }
       batch.querySelector('[data-meta="saveTemplate"]').disabled = field.disabled;
       batch.querySelector('[data-meta="preview"]').disabled = field.disabled;
     };
@@ -37,6 +44,7 @@
       field.value = template.field;
       title.value = template.title_template;
       description.value = template.description_template;
+      h1.value = template.h1_template || h1.defaultValue;
       auto.checked = !!template.auto;
       state.textContent = state.dataset[status];
       render();
@@ -52,7 +60,7 @@
     batch.addEventListener('input', event => {
       if (event.target === type || loaded !== key()) return;
       output.replaceChildren();
-      drafts.set(key(), {field: field.value, title_template: title.value, description_template: description.value, auto: auto.checked});
+      drafts.set(key(), {field: field.value, title_template: title.value, description_template: description.value, h1_template: h1.value, auto: auto.checked});
       state.textContent = state.dataset.draft;
       render();
     });
@@ -75,7 +83,7 @@
       const body = new URLSearchParams({
         mode, store_id: store.value, language_id: lang.value, auto: auto.checked ? '1' : '0',
         type: type.value, field: field.value, title_template: title.value,
-        description_template: description.value, page: button.dataset.page || '1',
+        description_template: description.value, h1_template: h1.value, page: button.dataset.page || '1',
         batch_id: button.dataset.id || '0', ticket: button.dataset.ticket || ''
       });
       const controls = batch.querySelectorAll('button:enabled, select:enabled, input:enabled');

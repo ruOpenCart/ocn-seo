@@ -3,12 +3,12 @@
   {% if items %}
     <div class="table-responsive">
       <table class="table table-bordered align-middle text-break">
-        <thead><tr><th>{{ audit_object }}</th><th>Title</th><th>Description</th></tr></thead>
+        <thead><tr><th>{{ audit_object }}</th>{% for label in columns %}<th>{{ label }}</th>{% endfor %}</tr></thead>
         <tbody>
           {% for row in items %}
             <tr>
               <td><small class="text-body-secondary">{{ row.kind|escape }} #{{ row.id }}</small><br>{{ row.name|escape }}</td>
-              {% for field in ['title', 'description'] %}
+              {% for field,label in columns %}
                 <td>{% if row['change_' ~ field] %}{{ row[field]|escape }}{% else %}<small class="text-body-secondary">{{ meta_no_change }}</small>{% endif %}</td>
               {% endfor %}
             </tr>

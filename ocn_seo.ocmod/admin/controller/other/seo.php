@@ -691,7 +691,20 @@ class Seo extends \Opencart\System\Engine\Controller {
 				continue;
 			}
 			$options['language_id'] = (int)$language;
-			$this->request->post[$key][$language] = $this->model_extension_ocn_seo_other_meta_batch->fillMissing($options, $row);
+			// Only manufacturers store all three fields together. Other native models own title and description.
+			$has_h1 = $this->config->get('other_seo_fields') && !empty($post['ocn_seo_form'])
+				&& isset($post['ocn_seo_description'][$language]['meta_h1']);
+			if ($has_h1) {
+				$row['meta_h1'] = $post['ocn_seo_description'][$language]['meta_h1'];
+			}
+			$filled = $this->model_extension_ocn_seo_other_meta_batch->fillMissing($options, $row);
+			if (!$brand) {
+				if ($has_h1) {
+					$this->request->post['ocn_seo_description'][$language]['meta_h1'] = $filled['meta_h1'];
+				}
+				unset($filled['meta_h1']);
+			}
+			$this->request->post[$key][$language] = $filled;
 		}
 	}
 
@@ -743,6 +756,16 @@ class Seo extends \Opencart\System\Engine\Controller {
 					}
 					$options[$key] = html_entity_decode($post[$key], ENT_QUOTES, 'UTF-8');
 				}
+				if (isset($post['h1_template'])) {
+					if (!is_string($post['h1_template']) || strlen($post['h1_template']) > 2048) {
+						throw new \RuntimeException('error_meta_template');
+					}
+					$options['h1_template'] = html_entity_decode($post['h1_template'], ENT_QUOTES, 'UTF-8');
+				}
+				$h1 = in_array($options['field'], ['h1', 'title_h1', 'description_h1', 'all'], true);
+				if ($h1 && $mode !== 'loadTemplate' && !$this->config->get('other_seo_fields')) {
+					throw new \RuntimeException('error_meta_fields');
+				}
 				if ($mode === 'loadTemplate' || $mode === 'saveTemplate') {
 					$options['auto'] = ($post['auto'] ?? '') === '1' ? 1 : 0;
 					$template = $mode === 'loadTemplate' ? $model->getTemplate($store, $language, $options['type']) : $model->saveTemplate($options);
@@ -751,6 +774,13 @@ class Seo extends \Opencart\System\Engine\Controller {
 				}
 				if ($mode === 'preview') {
 					$data = $model->preview($options);
+					$data['columns'] = [];
+					foreach (['title' => 'Title', 'description' => 'Description', 'h1' => 'H1'] as $column => $label) {
+						if ($options['field'] === 'all' || ($column !== 'h1' && $options['field'] === 'both')
+							|| in_array($column, explode('_', $options['field']), true)) {
+							$data['columns'][$column] = $label;
+						}
+					}
 					$data['pages'] = (int)ceil($data['total'] / $data['limit']);
 				} else {
 					if (!is_string($post['ticket'] ?? null) || !$post['ticket']) {
@@ -772,7 +802,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 			$json = ['html' => $this->load->view('extension/ocn_seo/other/meta_batch', $data)];
 		} catch (\Throwable $e) {
 			$key = $e->getMessage();
-			if (!in_array($key, ['error_meta_permission', 'error_meta_filter', 'error_meta_template', 'error_meta_stale', 'error_meta_limit', 'error_meta_id'], true)) {
+			if (!in_array($key, ['error_meta_permission', 'error_meta_filter', 'error_meta_template', 'error_meta_stale', 'error_meta_limit', 'error_meta_id', 'error_meta_fields'], true)) {
 				$key = 'error_meta_database';
 				$this->log->write('OCN SEO batch: ' . get_class($e) . ' ' . basename($e->getFile()) . ':' . $e->getLine());
 			}

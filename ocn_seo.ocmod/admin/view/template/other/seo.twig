@@ -293,7 +293,15 @@
                   </div>
                   <div class="col-md-6">
                     <label class="form-label" for="meta-field">{{ meta_field }}</label>
-                    <select class="form-select" id="meta-field"><option value="both">{{ meta_both }}</option><option value="title">title</option><option value="description">description</option></select>
+                    <select class="form-select" id="meta-field">
+                      <option value="both">Title + Description</option>
+                      <option value="all">Title + Description + H1</option>
+                      <option value="title">Title</option>
+                      <option value="description">Description</option>
+                      <option value="h1">H1</option>
+                      <option value="title_h1">Title + H1</option>
+                      <option value="description_h1">Description + H1</option>
+                    </select>
                   </div>
                   <div class="col-md-6">
                     <label class="form-label" for="meta-title">{{ meta_title }}</label>
@@ -302,6 +310,12 @@
                   <div class="col-md-6">
                     <label class="form-label" for="meta-description">{{ meta_description }}</label>
                     <input class="form-control" id="meta-description" maxlength="255" value="{{ meta_default|escape }}">
+                  </div>
+                  <div class="col-12" id="meta-h1-panel" hidden>
+                    <label class="form-label" for="meta-h1">{{ meta_h1_label }}</label>
+                    <input class="form-control" id="meta-h1" maxlength="255" value="{name}" aria-describedby="meta-h1-hint">
+                    <div class="form-text" id="meta-h1-hint">{{ meta_h1_hint }}</div>
+                    {% if not other_seo_fields %}<div class="alert alert-warning mt-2 mb-0">{{ error_meta_fields }}</div>{% endif %}
                   </div>
                 </div>
                 <div class="form-text mb-3">{{ meta_help }}</div>

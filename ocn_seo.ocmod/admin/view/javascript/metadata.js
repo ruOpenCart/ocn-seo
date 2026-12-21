@@ -26,8 +26,9 @@
       const name = clean(form.elements.namedItem(source)?.value);
       if (!name) continue;
       const vars = {name, store: rule.store_name, model: clean(form.elements.namedItem('model')?.value)};
-      for (const field of ['title', 'description']) {
-        const input = form.elements.namedItem(prefix + '[meta_' + field + ']');
+      for (const field of ['title', 'description', 'h1']) {
+        const base = field === 'h1' ? 'ocn_seo_description[' + language + ']' : prefix;
+        const input = form.elements.namedItem(base + '[meta_' + field + ']');
         const template = rule[field + '_template'];
         if (!template || !input || input.disabled || clean(input.value)) continue;
         const value = template.replace(/\{(name|model|store)\}/g, (_, key) => vars[key]).trim();
