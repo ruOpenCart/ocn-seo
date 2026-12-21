@@ -13,8 +13,9 @@ class Diagnostics extends \Opencart\System\Engine\Model {
 	public function scan(int $store_id, int $language_id, int $limit = 100, string $filter = '', int $offset = 0): array {
 		$limit = max(1, min(500, $limit));
 		$offset = max(0, $offset);
-		$manufacturer_fields = (bool)$this->db->query("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '" . $this->db->escape(DB_PREFIX . 'ocn_seo_description') . "'")->num_rows;
-		$frequency = ['url' => [], 'title' => [], 'description' => []];
+		$has_fields = (bool)$this->db->query("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '" . $this->db->escape(DB_PREFIX . 'ocn_seo_description') . "'")->num_rows;
+		$use_h1 = $has_fields && $this->config->get('other_seo_status') && $this->config->get('other_seo_fields');
+		$frequency = ['url' => [], 'title' => [], 'description' => [], 'h1' => []];
 		$counts = [];
 		$issues = [];
 		$scanned = 0;
@@ -31,40 +32,37 @@ class Diagnostics extends \Opencart\System\Engine\Model {
 			}
 		}
 
-		foreach ($this->pages($store_id, $language_id, $manufacturer_fields) as $page) {
+		foreach ($this->pages($store_id, $language_id, $has_fields, $use_h1) as $page) {
 			$scanned++;
 			foreach ($page['fields'] as $field => $values) {
-				if (!$values) {
-					$counts['missing_' . $field]++;
-				}
 				foreach ($values as $key => $value) {
 					$frequency[$field][$key] = ($frequency[$field][$key] ?? 0) + 1;
 				}
 			}
 		}
-		foreach ($this->pages($store_id, $language_id, $manufacturer_fields) as $page) {
+		foreach ($this->pages($store_id, $language_id, $has_fields, $use_h1) as $page) {
 			foreach ($page['fields'] as $field => $values) {
-				$issue = ($values ? 'duplicate_' : 'missing_') . $field;
-				$count = 1;
-				$value = '';
-				if ($values) {
-					foreach ($values as $key => $candidate) {
-						$matches = $frequency[$field][$key] ?? 1;
-						if ($matches > $count) {
-							$count = $matches;
-							$value = $candidate;
-						}
-					}
-					if ($count === 1) {
-						continue;
-					}
-					$counts[$issue]++;
+				// A missing custom H1 can also duplicate another page through its fallback.
+				$problems = [];
+				if ($field === 'h1' ? $page['missing_h1'] : !$values) {
+					$problems['missing_' . $field] = ['', 1];
 				}
-				if (($filter === '' || $filter === $issue) && count($issues) < $limit && $offset-- <= 0) {
-					$issues[] = [
-						'issue' => $issue, 'type' => $page['type'], 'id' => $page['id'],
-						'name' => $page['name'], 'value' => mb_substr($value, 0, 255), 'count' => $count
-					];
+				$count = 1;
+				foreach ($values as $key => $candidate) {
+					$matches = $frequency[$field][$key] ?? 1;
+					if ($matches > $count) {
+						$count = $matches;
+						$problems['duplicate_' . $field] = [$candidate, $count];
+					}
+				}
+				foreach ($problems as $issue => [$value, $count]) {
+					$counts[$issue]++;
+					if (($filter === '' || $filter === $issue) && count($issues) < $limit && $offset-- <= 0) {
+						$issues[] = [
+							'issue' => $issue, 'type' => $page['type'], 'id' => $page['id'],
+							'name' => $page['name'], 'value' => mb_substr($value, 0, 255), 'count' => $count
+						] + ($field === 'h1' ? ['fallback' => $page['fallback']] : []);
+					}
 				}
 			}
 		}
@@ -81,7 +79,7 @@ class Diagnostics extends \Opencart\System\Engine\Model {
 		return $value === '' ? '' : hash('sha256', mb_strtolower($value, 'UTF-8'), true);
 	}
 
-	private function pages(int $store, int $language, bool $manufacturer_fields): \Generator {
+	private function pages(int $store, int $language, bool $has_fields, bool $use_h1): \Generator {
 		$p = DB_PREFIX;
 		foreach (self::TYPES as $type) {
 			$route = (in_array($type, ['article', 'topic'], true) ? 'cms/' : 'catalog/') . $type;
@@ -97,12 +95,16 @@ class Diagnostics extends \Opencart\System\Engine\Model {
 			if ($type === 'manufacturer') {
 				$label = 'i.name';
 				$where = '';
-				$description = $manufacturer_fields ? "LEFT JOIN `{$p}ocn_seo_description` d ON d.type = 'manufacturer' AND d.item_id = i.$id AND d.language_id = $language" : '';
-				if (!$manufacturer_fields) {
-					$metadata = "'' AS meta_title, '' AS meta_description";
-				}
+				$description = '';
+				$metadata = $has_fields ? 'e.meta_title, e.meta_description' : "'' AS meta_title, '' AS meta_description";
 			} elseif ($type === 'product') {
 				$where .= ' AND i.date_available <= NOW()';
+			}
+			if ($has_fields) {
+				$description .= " LEFT JOIN `{$p}ocn_seo_description` e ON e.type = '$type' AND e.item_id = i.$id AND e.language_id = $language";
+				$metadata .= ', e.meta_h1';
+			} else {
+				$metadata .= ", '' AS meta_h1";
 			}
 			$cursor = 0;
 			do {
@@ -141,7 +143,19 @@ class Diagnostics extends \Opencart\System\Engine\Model {
 						$fingerprint = $this->fingerprint($value, false);
 						$fields[$field] = $fingerprint === '' ? [] : [$fingerprint => $value];
 					}
-					yield ['type' => $type, 'id' => $cursor, 'name' => (string)$row['name'], 'fields' => $fields];
+					$h1 = (string)$row['meta_h1'];
+					$fingerprint = $this->fingerprint($h1, false);
+					$missing = $fingerprint === '';
+					$fallback = !$use_h1 || $missing;
+					if ($fallback) {
+						$h1 = (string)$row['name'];
+						$fingerprint = $this->fingerprint($h1, false);
+					}
+					$fields['h1'] = $fingerprint === '' ? [] : [$fingerprint => $h1];
+					yield [
+						'type' => $type, 'id' => $cursor, 'name' => (string)$row['name'], 'fields' => $fields,
+						'missing_h1' => $missing, 'fallback' => $fallback
+					];
 				}
 			} while (count($rows) === self::BATCH);
 		}
