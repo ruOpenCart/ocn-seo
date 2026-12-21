@@ -99,7 +99,15 @@ class Router extends \Opencart\System\Engine\Controller {
 	 * @return void
 	 */
 	public function index(): void {
-		if (!$this->config->get('config_seo_url') || !$this->config->get('other_seo_status') || !$this->config->get('other_seo_router')) {
+		if (!$this->config->get('other_seo_status')) {
+			return;
+		}
+
+		// Returned Actions bypass the original controller/before event.
+		$this->event->register('language/error/not_found/before', new \Opencart\System\Engine\Action('extension/ocn_seo/other/redirect.missing'));
+		$this->event->register('controller/common/pagination/before', new \Opencart\System\Engine\Action('extension/ocn_seo/other/meta.pagination'));
+
+		if (!$this->config->get('config_seo_url') || !$this->config->get('other_seo_router')) {
 			return;
 		}
 
@@ -130,6 +138,14 @@ class Router extends \Opencart\System\Engine\Controller {
 	 */
 	private function decode(): void {
 		$get = $this->request->clean($_GET);
+		if (isset($get['language'])) {
+			$language = is_string($get['language']) ? strtolower($get['language']) : '';
+			if (isset($this->languages[$language])) {
+				$get['language'] = $language;
+			} else {
+				unset($get['language']);
+			}
+		}
 
 		$path = trim((string)($_GET['_route_'] ?? ''), '/');
 
@@ -142,11 +158,25 @@ class Router extends \Opencart\System\Engine\Controller {
 				$parts[count($parts) - 1] = substr($parts[count($parts) - 1], 0, -strlen($suffix));
 			}
 
-			$params = count($parts) <= 20 ? $this->match($parts) : null;
+			$language = $get['language'] ?? $this->config->get('config_language_catalog');
+			$params = count($parts) <= 20 ? $this->match($parts, $language) : null;
 
 			if ($params === null) {
+				// A missing leaf still belongs to the language of its prefix.
+				if (isset($this->languages[$language])) {
+					$get['language'] = $language;
+				}
 				$get['route'] = $this->config->get('action_error');
 			} else {
+				// A concrete path identifies its own page, even with stale query parameters.
+				if (!isset($params['route'])) {
+					foreach (self::ITEMS as $key => $route) {
+						if (isset($params[$key])) {
+							$get['route'] = $route;
+							break;
+						}
+					}
+				}
 				foreach ($params as $key => $value) {
 					$this->decoded[$key] = $value;
 
@@ -185,7 +215,7 @@ class Router extends \Opencart\System\Engine\Controller {
 	 *
 	 * @return ?array<string, string> null if a part is no keyword
 	 */
-	private function match(array $parts): ?array {
+	private function match(array $parts, string &$language): ?array {
 		$count = count($parts);
 
 		$candidates = [];
@@ -198,11 +228,23 @@ class Router extends \Opencart\System\Engine\Controller {
 
 		$rows = [];
 
-		foreach ($this->model_extension_ocn_seo_other_url->getUrlsByKeywords(array_unique($candidates), (int)$this->config->get('config_language_id')) as $row) {
+		$matches = $this->model_extension_ocn_seo_other_url->getUrlsByKeywords(array_unique($candidates), (int)($this->languages[$language]['language_id'] ?? 0));
+		$prefix = mb_strtolower($parts[0]);
+		foreach ($matches as $row) {
+			if ($row['key'] === 'language' && mb_strtolower($row['keyword']) === $prefix && isset($this->languages[$row['value']])) {
+				$language = $row['value'];
+				break;
+			}
+		}
+		if (isset($this->languages[$prefix])) {
+			$language = $prefix;
+		}
+		$language_id = (int)($this->languages[$language]['language_id'] ?? 0);
+		foreach ($matches as $row) {
 			$keyword = mb_strtolower((string)$row['keyword']);
 
 			// Rows of the current language come first.
-			if (!isset($rows[$keyword])) {
+			if (!isset($rows[$keyword]) || (int)$row['language_id'] === $language_id) {
 				$rows[$keyword] = $row;
 			}
 		}
@@ -238,10 +280,17 @@ class Router extends \Opencart\System\Engine\Controller {
 			for ($length = $count - $position; $length >= 1; $length--) {
 				$keyword = mb_strtolower(implode('/', array_slice($parts, $position, $length)));
 
-				if ($position == 0 && $length == 1 && isset($this->languages[$keyword])) {
+				if ($length === 1 && isset($this->languages[$keyword])) {
+					if ($position !== 0) {
+						return null;
+					}
 					$params['language'] = $keyword;
 				} elseif (isset($rows[$keyword])) {
-					$params[(string)$rows[$keyword]['key']] = html_entity_decode((string)$rows[$keyword]['value'], ENT_QUOTES, 'UTF-8');
+					$key = (string)$rows[$keyword]['key'];
+					if (isset($params[$key]) || ($key === 'language' && $position !== 0)) {
+						return null;
+					}
+					$params[$key] = html_entity_decode((string)$rows[$keyword]['value'], ENT_QUOTES, 'UTF-8');
 				} else {
 					continue;
 				}
@@ -272,6 +321,15 @@ class Router extends \Opencart\System\Engine\Controller {
 
 				return null;
 			}
+		}
+
+		$items = array_keys(array_intersect_key($params, self::ITEMS));
+		if (count($items) > 1 && !in_array($items, [['path', 'product_id'], ['manufacturer_id', 'product_id'], ['topic_id', 'article_id']], true)) {
+			return null;
+		}
+		if ($items && isset($params['route']) && !str_starts_with($params['route'], 'extension/')
+			&& $params['route'] !== self::ITEMS[end($items)]) {
+			return null;
 		}
 
 		return $params;
@@ -308,6 +366,16 @@ class Router extends \Opencart\System\Engine\Controller {
 		$params = $this->decoded + $query;
 
 		unset($params['route']);
+		if (isset($params['language'])) {
+			if (isset($this->request->get['language'])) {
+				$params['language'] = $this->request->get['language'];
+			} else {
+				unset($params['language']);
+			}
+		}
+		if (array_intersect_key($this->decoded, self::ITEMS) && !isset($this->decoded['route'])) {
+			$params = array_diff_key($params, self::ITEMS) + $this->decoded;
+		}
 
 		$target = $this->url->link($route, $params, true);
 
@@ -329,7 +397,7 @@ class Router extends \Opencart\System\Engine\Controller {
 		$this->sort($query);
 		$this->sort($target_query);
 
-		if ($request_path !== rawurldecode((string)($target_info['path'] ?? '/')) || $query !== $target_query) {
+		if (isset($_GET['route']) || $request_path !== rawurldecode((string)($target_info['path'] ?? '/')) || $query !== $target_query) {
 			$this->response->redirect($target, 301);
 		}
 	}
@@ -363,7 +431,15 @@ class Router extends \Opencart\System\Engine\Controller {
 
 		unset($query['language']);
 
-		if (isset($query['page']) && (string)$query['page'] === '1') {
+		if (isset($query['page']) && in_array($route, ['product/category', 'product/manufacturer.info', 'product/search', 'product/special', 'cms/blog'], true)) {
+			if ($query['page'] !== '{page}') {
+				$page = is_string($query['page']) && ctype_digit($query['page']) ? (int)$query['page'] : 1;
+				unset($query['page']);
+				if ($page > 1) {
+					$query['page'] = (string)$page;
+				}
+			}
+		} elseif (in_array($route, ['common/home', 'product/product', 'information/information', 'cms/blog.info'], true)) {
 			unset($query['page']);
 		}
 
@@ -395,7 +471,7 @@ class Router extends \Opencart\System\Engine\Controller {
 
 					$segments[] = $keyword;
 
-					unset($query['product_id'], $query['path']);
+					unset($query['product_id'], $query['path'], $query['manufacturer_id']);
 
 					$leaf = $done = true;
 				}
@@ -457,6 +533,11 @@ class Router extends \Opencart\System\Engine\Controller {
 					$leaf = $done = true;
 				}
 				break;
+		}
+
+		// A missing item slug must not turn into a service word (e.g. /catalog is a real directory).
+		if (!$done && in_array($route, self::ITEMS, true) && ($route !== 'cms/blog' || !empty($query['topic_id']))) {
+			return $link;
 		}
 
 		// Routes and keys the router does not know: by their keywords, ordered as the core does.

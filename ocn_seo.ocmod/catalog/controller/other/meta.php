@@ -79,6 +79,10 @@ class Meta extends \Opencart\System\Engine\Controller {
 			return;
 		}
 
+		if ($page_route === 'common/home' && trim((string)($data['title'] ?? '')) === '') {
+			$data['title'] = (string)$this->config->get('config_name');
+		}
+
 		// SEO fields of the item the page shows: its noindex, the meta tags of a manufacturer.
 		$item_noindex = false;
 
@@ -282,7 +286,8 @@ class Meta extends \Opencart\System\Engine\Controller {
 	private function getHomeUrl(): string {
 		$code = (string)$this->config->get('config_language');
 
-		if ($code == $this->config->get('config_language_catalog')) {
+		if ($code == $this->config->get('config_language_catalog') &&
+			(!$this->config->get('config_seo_url') || !$this->config->get('other_seo_router') || $this->config->get('other_seo_url_language'))) {
 			return (string)$this->config->get('config_url');
 		}
 

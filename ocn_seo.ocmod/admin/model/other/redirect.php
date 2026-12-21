@@ -172,10 +172,11 @@ class Redirect extends \Opencart\System\Engine\Model {
 			$prefix = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], mb_substr($from_url, 0, -1));
 
 			$this->db->query("DELETE FROM `" . DB_PREFIX . "ocn_seo_not_found` WHERE `url` LIKE '" . $this->db->escape($prefix) . "%'");
+		} elseif (str_contains($from_url, '?')) {
+			$this->db->query("DELETE FROM `" . DB_PREFIX . "ocn_seo_not_found` WHERE `url` = '" . $this->db->escape($from_url) . "'");
 		} else {
-			$path = explode('?', $from_url, 2)[0];
-
-			$this->db->query("DELETE FROM `" . DB_PREFIX . "ocn_seo_not_found` WHERE `url` IN ('" . $this->db->escape($path) . "', '" . $this->db->escape(str_ends_with($path, '/') ? rtrim($path, '/') : $path . '/') . "')");
+			$path = rtrim($from_url, '/');
+			$this->db->query("DELETE FROM `" . DB_PREFIX . "ocn_seo_not_found` WHERE SUBSTRING_INDEX(`url`, '?', 1) IN ('" . $this->db->escape($path) . "', '" . $this->db->escape($path . '/') . "')");
 		}
 	}
 

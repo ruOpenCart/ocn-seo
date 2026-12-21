@@ -34,7 +34,17 @@ class Redirect extends \Opencart\System\Engine\Controller {
 			return;
 		}
 
-		if (!in_array($this->request->server['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'])) {
+		$this->missing();
+	}
+
+	public function missing(): void {
+		if (!$this->config->get('other_seo_status') || $this->config->get('ocn_seo_not_found_page')) {
+			return;
+		}
+		$this->config->set('ocn_seo_not_found_page', true);
+
+		if ((!$this->config->get('other_seo_redirect') && !$this->config->get('other_seo_not_found'))
+			|| !in_array($this->request->server['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'])) {
 			return;
 		}
 
@@ -52,20 +62,25 @@ class Redirect extends \Opencart\System\Engine\Controller {
 
 		$redirect = $this->config->get('other_seo_redirect') ? $this->find($path, $query) : [];
 
-		if (!$redirect) {
+		if (!$redirect || $this->loops($redirect, $path, $query)) {
 			if ($this->config->get('other_seo_not_found')) {
-				$this->log($path);
+				// Keep a missing page distinct from the live listing. Never log free-form queries.
+				$identity = [];
+				if (isset($params['route']) && in_array($params['route'], ['product/product','product/category','product/manufacturer.info','information/information','cms/blog.info'], true)) {
+					$identity['route'] = $params['route'];
+				}
+				foreach (['page','path','product_id','information_id','manufacturer_id','article_id','topic_id'] as $key) {
+					if (isset($params[$key]) && is_string($params[$key]) && preg_match('/^[0-9_]{1,80}$/D', $params[$key])) {
+						$identity[$key] = $params[$key];
+					}
+				}
+				$this->log($path . ($identity ? '?' . Table::query($identity) : ''));
 			}
 
 			return;
 		}
 
-		$target = $redirect['target'];
-
-		// The query of the request goes on, unless the rule names its own.
-		if ($query !== '' && !str_contains((string)$redirect['from_url'], '?')) {
-			$target .= (str_contains($target, '?') ? '&' : '?') . $query;
-		}
+		$target = $this->destination($redirect, $query);
 
 		if (!preg_match('#^https?://#i', $target)) {
 			$target = rtrim((string)$this->config->get('config_url'), '/') . '/' . ltrim($target, '/');
@@ -74,20 +89,48 @@ class Redirect extends \Opencart\System\Engine\Controller {
 		// Letters other than ASCII and spaces are encoded, the rest of the address stays.
 		$target = (string)preg_replace_callback('/[^\x21-\x7E]+/', fn(array $match): string => rawurlencode($match[0]), $target);
 
-		$target_path = Table::normalize($target, $base);
-
-		if (str_starts_with($target, rtrim((string)$this->config->get('config_url'), '/')) && $target_path === $path . ($query !== '' ? '?' . $query : '')) {
-			return;
-		}
-
 		$this->db->query("UPDATE `" . DB_PREFIX . "ocn_seo_redirect` SET `hits` = `hits` + 1, `date_used` = NOW() WHERE `redirect_id` = '" . (int)$redirect['redirect_id'] . "'");
 
 		$this->response->redirect($target, (int)$redirect['code'] == 302 ? 302 : 301);
 	}
 
+	private function destination(array $rule, string $query): string {
+		$target = $rule['target'];
+		if ($query !== '' && !str_contains($rule['from_url'], '?')) {
+			[$url, $fragment] = array_pad(explode('#', $target, 2), 2, null);
+			$target = $url . (str_contains($url, '?') ? '&' : '?') . $query . ($fragment === null ? '' : '#' . $fragment);
+		}
+		return $target;
+	}
+
+	// Imported rules can form cycles. Check only local rules, without HTTP or hit updates.
+	private function loops(array $rule, string $path, string $query): bool {
+		$root = rtrim((string)$this->config->get('config_url'), '/') . '/';
+		$visited = [];
+		for ($step = 0; $step < 12; $step++) {
+			$key = mb_strtolower($path) . '?' . $query;
+			if (isset($visited[$key])) {
+				return true;
+			}
+			$visited[$key] = true;
+			$target = $this->destination($rule, $query);
+			if (preg_match('#^https?://#i', $target)) {
+				if (!str_starts_with($target, $root)) {
+					return false;
+				}
+				$target = substr($target, strlen($root));
+			}
+			[$path, $query] = array_pad(explode('?', Table::normalize('/' . ltrim($target, '/')), 2), 2, '');
+			$rule = $this->find($path, $query);
+			if (!$rule) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/**
-	 * Writes the address to the 404 log: the path without the query (a redirect of the path
-	 * takes any query), hits, the last referrer. Old rows go now and then: the log keeps
+	 * Writes the path with safe page identifiers, hits and the last referrer. The log keeps
 	 * 90 days and at most 10 000 addresses.
 	 *
 	 * @param string $path

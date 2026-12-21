@@ -66,6 +66,12 @@ foreach (['filter', 'ocf_stock', 'ocf_brand', 'sort', 'limit'] as $key) {
 	check(str_ends_with($data['ocn_seo_canonical'], 'path=20_27'), 'base canonical');
 }
 check($page(['route' => 'common/home', 'page' => 3])['title'] === 'Shop', 'ignore non-listing');
+$config->set('config_name', 'Demo Store');
+$data = ['title' => '', 'links' => []];
+$header = 'common/header';
+$code = $output = '';
+$meta->before($header, $data, $code, $output);
+check($data['title'] === 'Demo Store', 'home title without translation');
 $stub->get = $get;
 $args[0]['total'] = 5;
 $meta->pagination($route, $args);

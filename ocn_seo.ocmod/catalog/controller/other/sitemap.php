@@ -208,7 +208,8 @@ class Sitemap extends \Opencart\System\Engine\Controller {
 	 * @return string
 	 */
 	private function getHomeUrl(string $code): string {
-		if ($code == $this->config->get('config_language_catalog')) {
+		if ($code == $this->config->get('config_language_catalog') &&
+			(!$this->config->get('config_seo_url') || !$this->config->get('other_seo_router') || $this->config->get('other_seo_url_language'))) {
 			return (string)$this->config->get('config_url');
 		}
 
