@@ -38,7 +38,7 @@ class Fields extends \Opencart\System\Engine\Controller {
 			return;
 		}
 
-		if (in_array($type, ['product', 'category'], true) && ($end = strpos($output, '</head>')) !== false) {
+		if (($type !== 'manufacturer' || $this->config->get('other_seo_fields')) && ($end = strpos($output, '</head>')) !== false) {
 			$this->load->model('extension/ocn_seo/other/meta_batch');
 			$rules = $this->model_extension_ocn_seo_other_meta_batch->activeTemplates($type);
 			if ($rules) {

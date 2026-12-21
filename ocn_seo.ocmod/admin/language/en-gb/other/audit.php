@@ -2,7 +2,8 @@
 $_['meta_save_template'] = 'Save templates';
 $_['meta_auto'] = 'Fill empty fields when saving a record';
 $_['meta_auto_hint'] = 'Requires OCN SEO. If multiple stores are selected, the lowest store ID wins. New records have no {id}.';
-$_['meta_auto_types'] = 'Select Product or Category for automatic generation.';
+$_['meta_auto_types'] = 'Select a single page type to enable automatic generation on save.';
+$_['meta_brand_help'] = 'Enable SEO fields in OCN SEO settings for manufacturers. The manufacturer name is shared across languages.';
 $_['meta_config_saved'] = 'Templates saved';
 $_['meta_config_default'] = 'Default templates';
 $_['meta_config_loaded'] = 'Saved templates';

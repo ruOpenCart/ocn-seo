@@ -21,8 +21,9 @@
     const stores = [...form.querySelectorAll('input[name="' + type + '_store[]"]:checked')];
     const active = templates[Math.min(...stores.map(input => Number(input.value)))];
     for (const [language, rule] of Object.entries(active || {})) {
-      const prefix = type + '_description[' + language + ']';
-      const name = clean(form.elements.namedItem(prefix + '[name]')?.value);
+      const prefix = (type === 'manufacturer' ? 'ocn_seo' : type) + '_description[' + language + ']';
+      const source = type === 'manufacturer' ? 'name' : prefix + (type === 'information' ? '[title]' : '[name]');
+      const name = clean(form.elements.namedItem(source)?.value);
       if (!name) continue;
       const vars = {name, store: rule.store_name, model: clean(form.elements.namedItem('model')?.value)};
       for (const field of ['title', 'description']) {

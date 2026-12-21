@@ -21,7 +21,8 @@
     const key = () => [store.value, lang.value, type.value].join(':');
     let loaded = '';
     const render = () => {
-      const canAuto = ['product', 'category'].includes(type.value);
+      const canAuto = type.value !== 'all';
+      batch.querySelector('#meta-brand-help').hidden = type.value !== 'manufacturer';
       batch.querySelector('#meta-auto-panel').hidden = !canAuto;
       batch.querySelector('#meta-auto-types').hidden = canAuto;
       if (!canAuto) auto.checked = false;

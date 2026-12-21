@@ -485,22 +485,6 @@ class Seo extends \Opencart\System\Engine\Controller {
 			return;
 		}
 
-		if (in_array($route, ['catalog/product.save', 'catalog/category.save'], true)) {
-			$type = $route === 'catalog/product.save' ? 'product' : 'category';
-			try {
-				$this->fillMetadata($type);
-			} catch (\Throwable $e) {
-				// Dispatch a normal OpenCart validation response instead of saving partial data.
-				$this->log->write('OCN SEO autofill: ' . get_class($e) . ' ' . basename($e->getFile()) . ':' . $e->getLine());
-				$route = self::ROUTE . '.metaError';
-				return;
-			}
-		}
-
-		if (!$this->config->get('other_seo_autofill')) {
-			return;
-		}
-
 		$entities = $this->getPackageConfig()['ocn_seo_entities'];
 
 		$code = '';
@@ -518,6 +502,18 @@ class Seo extends \Opencart\System\Engine\Controller {
 		}
 
 		$entity = $entities[$code];
+
+		try {
+			$this->fillMetadata($code, $entity);
+		} catch (\Throwable $e) {
+			// Dispatch a normal OpenCart validation response instead of saving partial data.
+			$this->log->write('OCN SEO autofill: ' . get_class($e) . ' ' . basename($e->getFile()) . ':' . $e->getLine());
+			$route = self::ROUTE . '.metaError';
+			return;
+		}
+		if (!$this->config->get('other_seo_autofill')) {
+			return;
+		}
 
 		$field = $code . '_seo_url';
 
@@ -673,11 +669,15 @@ class Seo extends \Opencart\System\Engine\Controller {
 		return $_;
 	}
 
-	private function fillMetadata(string $type): void {
+	private function fillMetadata(string $type, array $entity): void {
 		$post = $this->request->post;
-		$key = $type . '_description';
+		$brand = $type === 'manufacturer';
+		if ($brand && (!$this->config->get('other_seo_fields') || empty($post['ocn_seo_form']))) {
+			return;
+		}
+		$key = $brand ? 'ocn_seo_description' : $entity['description'];
 		if (empty($post[$key]) || !is_array($post[$key]) || empty($post[$type . '_store'])
-			|| !is_array($post[$type . '_store']) || !$this->user->hasPermission('modify', 'catalog/' . $type)) {
+			|| !is_array($post[$type . '_store']) || !$this->user->hasPermission('modify', $entity['route'])) {
 			return;
 		}
 		$stores = array_filter($post[$type . '_store'], static fn($id) => is_scalar($id) && ctype_digit((string)$id));
@@ -685,9 +685,9 @@ class Seo extends \Opencart\System\Engine\Controller {
 			return;
 		}
 		$this->load->model('extension/ocn_seo/other/meta_batch');
-		$options = ['type' => $type, 'store_id' => min(array_map('intval', $stores)), 'model' => (string)($post['model'] ?? '')];
+		$options = ['type' => $type, 'store_id' => min(array_map('intval', $stores)), 'model' => $post['model'] ?? '', 'name' => $post['name'] ?? ''];
 		foreach ($post[$key] as $language => $row) {
-			if (!is_array($row) || !ctype_digit((string)$language) || empty($row['name'])) {
+			if (!is_array($row) || !ctype_digit((string)$language)) {
 				continue;
 			}
 			$options['language_id'] = (int)$language;
