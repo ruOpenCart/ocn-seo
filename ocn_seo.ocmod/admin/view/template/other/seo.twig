@@ -25,6 +25,7 @@
       <div class="card-body">
         <ul class="nav nav-tabs">
           <li class="nav-item"><a href="#tab-general" data-bs-toggle="tab" class="nav-link active">{{ text_general }}</a></li>
+          <li class="nav-item"><a href="#tab-audit" data-bs-toggle="tab" class="nav-link">{{ tab_audit }}</a></li>
           <li class="nav-item"><a href="#tab-url" data-bs-toggle="tab" class="nav-link">{{ text_url }}</a></li>
           <li class="nav-item"><a href="#tab-redirect" data-bs-toggle="tab" class="nav-link">{{ text_redirect }}</a></li>
           <li class="nav-item"><a href="#tab-not-found" data-bs-toggle="tab" class="nav-link">{{ text_not_found }}</a></li>
@@ -263,6 +264,27 @@
               <button type="button" id="button-not-found-delete" class="btn btn-danger"><i class="fa-regular fa-trash-can"></i> {{ button_redirect_delete }}</button>
             </div>
           </div>
+          <div id="tab-audit" class="tab-pane" data-endpoint="{{ audit_url|replace({'&amp;':'&'})|escape('html_attr') }}" data-error="{{ audit_error|escape('html_attr') }}">
+            <p class="mb-3">{{ audit_intro }}</p>
+            {% if audit_legacy %}<div class="alert alert-warning">{{ audit_history }}</div>{% endif %}
+            <div class="row g-3 align-items-end mb-3">
+              <div class="col-md-4">
+                <label class="form-label" for="audit-store">{{ audit_store }}</label>
+                <select id="audit-store" class="form-select">{% for store in audit_stores %}<option value="{{ store.store_id }}">{{ store.name|escape }}</option>{% endfor %}</select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label" for="audit-language">{{ audit_language }}</label>
+                <select id="audit-language" class="form-select">{% for lang in audit_languages %}<option value="{{ lang.language_id }}"{% if lang.code == audit_default %} selected{% endif %}>{{ lang.name|escape }} ({{ lang.code|escape }})</option>{% endfor %}</select>
+              </div>
+              <div class="col-md-5 d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-primary" data-audit-filter=""><i class="fa-solid fa-magnifying-glass me-1"></i>{{ audit_metadata }}</button>
+                <button type="button" class="btn btn-outline-primary" data-audit-filter="links"><i class="fa-solid fa-link me-1"></i>{{ audit_links_title }}</button>
+              </div>
+            </div>
+            <div class="form-text mb-3">{{ audit_hint }}</div>
+            <div id="audit-progress" role="status" class="py-3" hidden><span class="spinner-border spinner-border-sm me-2"></span>{{ audit_busy }}</div>
+            <div id="audit-results" aria-live="polite"></div>
+          </div>
           <div id="tab-generate" class="tab-pane">
             {% if can_modify and generator_panel %}
               {{ generator_panel }}
@@ -428,6 +450,7 @@
   </div>
 </div>
 <textarea id="robots-default" class="d-none">{{ robots_default }}</textarea>
+<script src="../extension/ocn_seo/admin/view/javascript/audit.js?v={{ audit_revision }}" defer></script>
 <script type="text/javascript"><!--
 $('#button-robots-default').on('click', function() {
     $('#input-robots').val($('#robots-default').val());

@@ -21,6 +21,7 @@ $mock = new class {
 <a href="index.php?route=product/product&amp;product_id=42&amp;token=secret">off</a>
 <a href="./no-such?email=secret">missing</a>
 <a href="/shop/en-gb/phone.html">English</a>
+<a href="/shop/en-gb/old">Only Russian history exists</a>
 <a href="https://example.org/shop/external">external</a>
 <a href="//test.invalid/outside">outside</a>
 <a href="mailto:example@example.org">mail</a>
@@ -46,8 +47,8 @@ $r = new Registry();
 foreach (['db','config','user'] as $key) $r->set($key,$mock);
 $audit = new LinkAudit($r);
 $report = $audit->scan(0,2);
-if ($report['checked'] !== 5 || $report['total'] !== 3 || str_contains(json_encode($report),'secret') ||
-	array_column($report['issues'],'reason') !== ['redirect','inactive','missing']) {
+if ($report['checked'] !== 6 || $report['total'] !== 4 || str_contains(json_encode($report),'secret') ||
+	array_column($report['issues'],'reason') !== ['redirect','inactive','missing','missing']) {
 	throw new RuntimeException(json_encode($report));
 }
 $page = $audit->scan(0,2,1,1);

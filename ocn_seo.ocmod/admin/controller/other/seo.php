@@ -151,6 +151,18 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$data['setting'] = $this->url->link('setting/setting', 'user_token=' . $this->session->data['user_token']);
 
 		$data['missing_list'] = $this->getMissingList();
+		$this->load->language('extension/ocn_seo/other/audit');
+		$this->load->model('localisation/language');
+		$data['audit_languages'] = array_filter($this->model_localisation_language->getLanguages(), static fn($row) => $row['status']);
+		$data['audit_default'] = $this->config->get('config_language_catalog');
+		if (count($data['audit_languages']) > 1 && $this->config->get('other_seo_url_history')) {
+			$history = $this->db->escape(DB_PREFIX . 'ocn_seo_url_history');
+			$key = $this->db->query("SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS cols FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='$history' AND INDEX_NAME='PRIMARY'")->row['cols'];
+			$data['audit_legacy'] = $key === 'store_id,keyword';
+		}
+		$data['audit_stores'] = array_merge([['store_id' => 0, 'name' => $this->config->get('config_name')]], $this->model_setting_store->getStores());
+		$data['audit_url'] = $this->url->link(self::ROUTE . '.audit', 'user_token=' . $this->session->data['user_token']);
+		$data['audit_revision'] = filemtime(DIR_EXTENSION . 'ocn_seo/admin/view/javascript/audit.js');
 		if ($data['can_modify']) {
 			$this->load->language('extension/ocn_seo/other/generator');
 			$this->load->model('localisation/language');
@@ -636,5 +648,71 @@ class Seo extends \Opencart\System\Engine\Controller {
 		require(DIR_EXTENSION . 'ocn_seo/system/config/seo.php');
 
 		return $_;
+	}
+
+	/** Explicit, read-only scan. Opening the settings page never scans the catalogue. */
+	public function audit(): void {
+		$this->load->language('extension/ocn_seo/other/audit');
+		$this->response->addHeader('Content-Type: application/json');
+		$this->response->addHeader('Cache-Control: no-store');
+		$token = $this->session->data['user_token'] ?? '';
+		$post = $this->request->post;
+		$json = ['error' => $this->language->get('audit_error')];
+		try {
+			$filters = ['', 'missing_url', 'missing_title', 'missing_description', 'duplicate_url', 'duplicate_title', 'duplicate_description', 'links'];
+			$filter = $post['filter'] ?? '';
+			if (!$token || ($this->request->get['user_token'] ?? '') !== $token || ($this->request->server['REQUEST_METHOD'] ?? '') !== 'POST'
+				|| !$this->user->hasPermission('access', self::ROUTE) || !in_array($filter, $filters, true)) {
+				throw new \InvalidArgumentException();
+			}
+			foreach (['store_id', 'language_id', 'page'] as $field) {
+				if (!is_string($post[$field] ?? null) || !preg_match('/^[0-9]{1,9}$/D', $post[$field])) {
+					throw new \InvalidArgumentException();
+				}
+			}
+			$store = (int)$post['store_id'];
+			$language = (int)$post['language_id'];
+			$page = max(1, (int)$post['page']);
+			$limit = 25;
+			$offset = ($page - 1) * $limit;
+			$this->load->model('setting/store');
+			$this->load->model('localisation/language');
+			if (($store && !$this->model_setting_store->getStore($store)) || empty($this->model_localisation_language->getLanguage($language)['status'])) {
+				throw new \InvalidArgumentException();
+			}
+			$links = $filter === 'links';
+			if ($links) {
+				$this->load->model('extension/ocn_seo/other/link_audit');
+				$data = $this->model_extension_ocn_seo_other_link_audit->scan($store, $language, $limit, $offset);
+			} else {
+				$this->load->model('extension/ocn_seo/other/diagnostics');
+				$data = $this->model_extension_ocn_seo_other_diagnostics->scan($store, $language, $limit, $filter, $offset);
+			}
+			$entities = $this->getPackageConfig()['ocn_seo_entities'];
+			foreach ($data['issues'] as &$item) {
+				$type = $item['type'];
+				$route = $entities[$type]['route'];
+				$item['label'] = $this->language->get('audit_' . ($links ? $item['reason'] : $item['issue']));
+				$item['kind'] = $this->language->get('audit_' . $type);
+				if ($this->user->hasPermission('access', $route)) {
+					$item['edit'] = $this->url->link($route . '.form', 'user_token=' . $token . '&' . $type . '_id=' . (int)$item['id'], true);
+				}
+			}
+			unset($item);
+			$data['links_mode'] = $links;
+			$data['filter'] = $filter;
+			$data['page'] = $page;
+			$data['pages'] = max(1, (int)ceil($data['total'] / $limit));
+			$data['labels'] = [];
+			foreach ($data['counts'] ?? [] as $key => $count) {
+				$data['labels'][$key] = $this->language->get('audit_' . $key);
+			}
+			$json = ['html' => $this->load->view('extension/ocn_seo/other/audit', $data)];
+		} catch (\InvalidArgumentException) {
+			// Invalid request or inaccessible selection.
+		} catch (\Throwable $e) {
+			$this->log->write('OCN SEO audit failed: ' . get_class($e) . ' ' . basename($e->getFile()) . ':' . $e->getLine());
+		}
+		$this->response->setOutput(json_encode($json, JSON_INVALID_UTF8_SUBSTITUTE));
 	}
 }

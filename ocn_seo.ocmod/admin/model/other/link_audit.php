@@ -223,7 +223,17 @@ class LinkAudit extends \Opencart\System\Engine\Model {
 					break;
 				}
 				if (isset($words[$word])) {
-					$row = $words[$word][$lang] ?? reset($words[$word]);
+					// Only live URLs can fall back to another language, never its history.
+					$row = $words[$word][$lang] ?? null;
+					if (!$row) {
+						foreach ($words[$word] as $candidate) {
+							if (!$candidate['history']) {
+								$row = $candidate;
+								break;
+							}
+						}
+						if (!$row) continue;
+					}
 					break;
 				}
 			}

@@ -1,0 +1,38 @@
+<div class="d-flex flex-wrap gap-3 border-top pt-3 mb-3">
+  <strong>{{ links_mode ? audit_links_title : audit_metadata }}</strong>
+  <span>{{ links_mode ? audit_checked : audit_scanned }} <strong>{{ links_mode ? checked : scanned }}</strong></span>
+  <span>{{ audit_all }} <strong>{{ links_mode ? total : all_total }}</strong></span>
+</div>
+{% if truncated %}<div class="alert alert-warning">{{ audit_truncated }}</div>{% endif %}
+{% if not links_mode %}
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <button type="button" data-audit-filter="" class="btn btn-sm {{ not filter ? 'btn-primary' : 'btn-outline-secondary' }}">{{ audit_all }} ({{ all_total }})</button>
+    {% for key,count in counts %}
+      <button type="button" data-audit-filter="{{ key|escape }}" class="btn btn-sm {{ filter == key ? 'btn-primary' : 'btn-outline-secondary' }}">{{ labels[key]|escape }} ({{ count }})</button>
+    {% endfor %}
+  </div>
+{% endif %}
+{% if issues %}
+  <div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle">
+      <thead><tr><th>{{ audit_object }}</th><th>{{ audit_issue }}</th><th>{{ audit_value }}</th><th class="text-end">{{ audit_edit }}</th></tr></thead>
+      <tbody>
+        {% for item in issues %}
+          <tr>
+            <td class="text-break"><div class="text-body-secondary small">{{ item.kind|escape }} #{{ item.id }}</div>{{ item.name|escape }}</td>
+            <td>{{ item.label|escape }}{% if item.count > 1 %}<div class="small text-body-secondary">{{ audit_matches }} {{ item.count }}</div>{% endif %}</td>
+            <td class="text-break" style="max-width: 34rem">{{ (item.url ?? item.value ?? '')|escape ?: '—' }}</td>
+            <td class="text-end">{% if item.edit %}<a href="{{ item.edit|escape('html_attr') }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary" aria-label="{{ audit_edit|escape }} {{ item.name|escape }}"><i class="fa-solid fa-pen"></i></a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}<div class="alert alert-info">{{ audit_none }}</div>{% endif %}
+{% if pages > 1 %}
+  <div class="d-flex gap-2 justify-content-end align-items-center">
+    <button type="button" class="btn btn-outline-secondary" data-audit-filter="{{ filter|escape }}" data-page="{{ page - 1 }}"{% if page <= 1 %} disabled{% endif %}>{{ audit_prev }}</button>
+    <span>{{ page }} {{ audit_of }} {{ pages }}</span>
+    <button type="button" class="btn btn-outline-secondary" data-audit-filter="{{ filter|escape }}" data-page="{{ page + 1 }}"{% if page >= pages %} disabled{% endif %}>{{ audit_next }}</button>
+  </div>
+{% endif %}
