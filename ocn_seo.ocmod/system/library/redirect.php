@@ -69,7 +69,7 @@ final class Redirect {
 				`key` varchar(64) NOT NULL,
 				`value` varchar(255) NOT NULL,
 				`date_added` datetime NOT NULL,
-				PRIMARY KEY (`store_id`, `keyword`),
+				PRIMARY KEY (`store_id`, `language_id`, `keyword`),
 				KEY `key_value` (`key`, `value`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
@@ -77,6 +77,18 @@ final class Redirect {
 		}
 
 		self::$ready = true;
+	}
+
+	/** A legacy two-column key must never overwrite a different language's history. */
+	public static function remember(object $db, int $store, int $language, string $key, string $value, string $keyword): void {
+		$table = DB_PREFIX . 'ocn_seo_url_history';
+		$key = $db->escape($key);
+		$value = $db->escape($value);
+		$keyword = $db->escape($keyword);
+		$db->query("INSERT INTO `$table` (store_id, language_id, `key`, `value`, keyword, date_added)
+			VALUES ($store, $language, '$key', '$value', '$keyword', NOW())
+			ON DUPLICATE KEY UPDATE `key` = IF(language_id = $language, '$key', `key`),
+			`value` = IF(language_id = $language, '$value', `value`), date_added = IF(language_id = $language, NOW(), date_added)");
 	}
 
 	/**

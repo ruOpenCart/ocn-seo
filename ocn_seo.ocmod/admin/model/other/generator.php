@@ -182,6 +182,7 @@ class Generator extends \Opencart\System\Engine\Model {
 		foreach ($history ? ['seo_url', 'ocn_seo_url_history'] : ['seo_url'] as $table) {
 			$live = $table === 'seo_url';
 			$order = $live ? 'seo_url_id' : 'keyword';
+			$ordering = $live ? 'seo_url_id' : 'keyword, language_id';
 			$where = "`store_id` = $store";
 			if ($base !== '') {
 				// Suffixes may truncate the base. Every generated variant retains these first characters.
@@ -190,7 +191,7 @@ class Generator extends \Opencart\System\Engine\Model {
 			}
 			$cursor = '';
 			do {
-				$sql = 'SELECT ' . ($live ? '`seo_url_id`, ' : '') . '`key`, `value`, `language_id`, `keyword` FROM `' . DB_PREFIX . $table . "` WHERE $where$cursor ORDER BY `$order` LIMIT 2000";
+				$sql = 'SELECT ' . ($live ? '`seo_url_id`, ' : '') . '`key`, `value`, `language_id`, `keyword` FROM `' . DB_PREFIX . $table . "` WHERE $where$cursor ORDER BY $ordering LIMIT 2000";
 				$batch = $this->db->query($sql . ($apply ? ' FOR UPDATE' : ''))->rows;
 				foreach ($batch as $url) {
 					if (--$remaining < 0) {
@@ -218,7 +219,8 @@ class Generator extends \Opencart\System\Engine\Model {
 					}
 				}
 				if ($batch) {
-					$cursor = " AND `$order` > '" . $this->db->escape((string)$url[$order]) . "'";
+					$lastKey = $this->db->escape((string)$url[$order]);
+					$cursor = $live ? " AND seo_url_id > '$lastKey'" : " AND (keyword, language_id) > ('$lastKey', " . (int)$url['language_id'] . ")";
 				}
 			} while (count($batch) === 2000);
 		}
@@ -344,10 +346,9 @@ class Generator extends \Opencart\System\Engine\Model {
 				throw new RuntimeException('error_generator_stale');
 			}
 			if ($history) {
-				$this->db->query("DELETE FROM `{$p}ocn_seo_url_history` WHERE store_id = $store AND keyword = '$escaped'");
+				$this->db->query("DELETE FROM `{$p}ocn_seo_url_history` WHERE store_id = $store AND language_id = $language AND keyword = '$escaped'");
 				if (trim($old) !== '') {
-					$this->db->query("REPLACE INTO `{$p}ocn_seo_url_history` (store_id, language_id, `key`, `value`, keyword, date_added)
-						VALUES ($store, $language, '$key', '$value', '" . $this->db->escape($old) . "', NOW())");
+					Redirect::remember($this->db, $store, $language, $key, $value, $old);
 				}
 			}
 		}

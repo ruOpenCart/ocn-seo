@@ -250,7 +250,8 @@ class Router extends \Opencart\System\Engine\Controller {
 		}
 
 		// Keywords the items had before, where no item has them now.
-		$missing = array_values(array_filter(array_unique($candidates), fn(string $candidate): bool => !isset($rows[mb_strtolower($candidate)])));
+		$missing = array_values(array_filter(array_unique($candidates), fn(string $candidate): bool =>
+			(int)($rows[mb_strtolower($candidate)]['language_id'] ?? 0) !== $language_id));
 
 		if ($missing && $this->config->get('other_seo_url_history')) {
 			\Opencart\Extension\OcnSeo\System\Library\Redirect::install($this->db, $this->cache);
@@ -258,7 +259,7 @@ class Router extends \Opencart\System\Engine\Controller {
 			foreach ($this->model_extension_ocn_seo_other_url->getHistoryByKeywords($missing) as $row) {
 				$keyword = mb_strtolower((string)$row['keyword']);
 
-				if (!isset($rows[$keyword])) {
+				if ((int)$row['language_id'] === $language_id) {
 					$rows[$keyword] = $row;
 				}
 			}

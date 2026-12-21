@@ -54,6 +54,9 @@ $registry->db = new class {
 	}
 
 	public function query(string $sql): object {
+		if (str_contains($sql, 'ON DUPLICATE KEY UPDATE')) {
+			$sql = explode('ON DUPLICATE KEY UPDATE', $sql)[0] . ' ON CONFLICT DO UPDATE SET value=excluded.value, `key`=excluded.`key`, date_added=excluded.date_added WHERE language_id=excluded.language_id';
+		}
 		if (str_contains($sql, 'information_schema.TABLES')) {
 			return (object)['num_rows' => 1];
 		}

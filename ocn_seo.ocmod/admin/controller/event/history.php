@@ -69,14 +69,14 @@ class History extends \Opencart\System\Engine\Controller {
 
 		// A keyword in use again is no longer an old one.
 		foreach ($after as $row) {
-			$this->db->query("DELETE FROM `" . DB_PREFIX . "ocn_seo_url_history` WHERE `store_id` = '" . (int)$row['store_id'] . "' AND `keyword` = '" . $this->db->escape((string)$row['keyword']) . "'");
+			$this->db->query("DELETE FROM `" . DB_PREFIX . "ocn_seo_url_history` WHERE `store_id` = '" . (int)$row['store_id'] . "' AND language_id = " . (int)$row['language_id'] . " AND `keyword` = '" . $this->db->escape((string)$row['keyword']) . "'");
 		}
 
 		foreach (self::$before as $index => $row) {
 			$keyword = $after[$index]['keyword'] ?? '';
 
 			if ($keyword !== $row['keyword']) {
-				$this->db->query("REPLACE INTO `" . DB_PREFIX . "ocn_seo_url_history` SET `store_id` = '" . (int)$row['store_id'] . "', `keyword` = '" . $this->db->escape((string)$row['keyword']) . "', `language_id` = '" . (int)$row['language_id'] . "', `key` = '" . $this->db->escape((string)$row['key']) . "', `value` = '" . $this->db->escape((string)$row['value']) . "', `date_added` = NOW()");
+				Table::remember($this->db, (int)$row['store_id'], (int)$row['language_id'], $row['key'], $row['value'], $row['keyword']);
 			}
 		}
 
