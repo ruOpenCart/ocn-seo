@@ -282,6 +282,37 @@
               </div>
             </div>
             <div class="form-text mb-3">{{ audit_hint }}</div>
+            {% if can_modify %}
+              <details id="meta-batch" class="border rounded p-3 mb-3" data-endpoint="{{ meta_url|replace({'&amp;':'&'})|escape('html_attr') }}" data-confirm="{{ meta_confirm|escape('html_attr') }}" data-error="{{ error_meta_database|escape('html_attr') }}">
+                <summary class="fw-semibold text-primary">{{ meta_open }}</summary>
+                <p class="my-3">{{ meta_scope }}</p>
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label" for="meta-type">{{ meta_type }}</label>
+                    <select class="form-select" id="meta-type">{% for code,label in meta_types %}<option value="{{ code|escape }}">{{ label|escape }}</option>{% endfor %}</select>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label" for="meta-field">{{ meta_field }}</label>
+                    <select class="form-select" id="meta-field"><option value="both">{{ meta_both }}</option><option value="title">title</option><option value="description">description</option></select>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label" for="meta-title">{{ meta_title }}</label>
+                    <input class="form-control" id="meta-title" maxlength="255" value="{name} — {store}">
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label" for="meta-description">{{ meta_description }}</label>
+                    <input class="form-control" id="meta-description" maxlength="255" value="{{ meta_default|escape }}">
+                  </div>
+                </div>
+                <div class="form-text mb-3">{{ meta_help }}</div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <button type="button" class="btn btn-primary" data-meta="preview">{{ meta_preview }}</button>
+                  <button type="button" class="btn btn-outline-secondary" data-meta="history">{{ meta_history }}</button>
+                  <span role="status" id="meta-progress" hidden>{{ meta_work }}</span>
+                </div>
+                <div id="meta-results" aria-live="polite"></div>
+              </details>
+            {% endif %}
             <div id="audit-progress" role="status" class="py-3" hidden><span class="spinner-border spinner-border-sm me-2"></span>{{ audit_busy }}</div>
             <div id="audit-results" aria-live="polite"></div>
           </div>

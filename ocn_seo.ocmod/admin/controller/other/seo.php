@@ -162,6 +162,13 @@ class Seo extends \Opencart\System\Engine\Controller {
 		}
 		$data['audit_stores'] = array_merge([['store_id' => 0, 'name' => $this->config->get('config_name')]], $this->model_setting_store->getStores());
 		$data['audit_url'] = $this->url->link(self::ROUTE . '.audit', 'user_token=' . $this->session->data['user_token']);
+		$data['meta_url'] = $this->url->link(self::ROUTE . '.metaBatch', 'user_token=' . $this->session->data['user_token']);
+		$data['meta_types'] = ['all' => $this->language->get('meta_all')];
+		foreach ($this->getPackageConfig()['ocn_seo_entities'] as $type => $entity) {
+			if ($this->user->hasPermission('access', $entity['route']) && $this->user->hasPermission('modify', $entity['route'])) {
+				$data['meta_types'][$type] = $this->language->get('audit_' . $type);
+			}
+		}
 		$data['audit_revision'] = filemtime(DIR_EXTENSION . 'ocn_seo/admin/view/javascript/audit.js');
 		if ($data['can_modify']) {
 			$this->load->language('extension/ocn_seo/other/generator');
@@ -648,6 +655,86 @@ class Seo extends \Opencart\System\Engine\Controller {
 		require(DIR_EXTENSION . 'ocn_seo/system/config/seo.php');
 
 		return $_;
+	}
+
+	public function metaBatch(): void {
+		$this->load->language('extension/ocn_seo/other/audit');
+		$this->response->addHeader('Content-Type: application/json');
+		$this->response->addHeader('Cache-Control: no-store');
+		$post = $this->request->post;
+		$token = $this->session->data['user_token'] ?? '';
+		try {
+			if (!$token || ($this->request->get['user_token'] ?? '') !== $token || ($this->request->server['REQUEST_METHOD'] ?? '') !== 'POST'
+				|| !$this->user->hasPermission('access', self::ROUTE) || !$this->user->hasPermission('modify', self::ROUTE)) {
+				throw new \RuntimeException('error_meta_permission');
+			}
+
+			$mode = $post['mode'] ?? '';
+			if (!in_array($mode, ['preview', 'apply', 'history', 'rollback'], true)) {
+				throw new \RuntimeException('error_meta_filter');
+			}
+			foreach (['store_id', 'language_id', 'page', 'batch_id'] as $key) {
+				if (!is_string($post[$key] ?? null) || !preg_match('/^[0-9]{1,9}$/D', $post[$key])) {
+					throw new \RuntimeException('error_meta_filter');
+				}
+			}
+			$store = (int)$post['store_id'];
+			$language = (int)$post['language_id'];
+			$this->load->model('setting/store');
+			$this->load->model('localisation/language');
+			if (($store && !$this->model_setting_store->getStore($store)) || empty($this->model_localisation_language->getLanguage($language)['status'])) {
+				throw new \RuntimeException('error_meta_filter');
+			}
+			$this->load->model('extension/ocn_seo/other/meta_batch');
+			$model = $this->model_extension_ocn_seo_other_meta_batch;
+			if ($mode === 'rollback') {
+				$data = $model->rollback((int)$post['batch_id'], $store, $language);
+			} elseif ($mode === 'history') {
+				$data = ['batches' => $model->history($store, $language)];
+			} else {
+				$options = ['store_id' => $store, 'language_id' => $language, 'page' => max(1, (int)$post['page'])];
+				foreach (['type', 'field', 'title_template', 'description_template'] as $key) {
+					if (!is_string($post[$key] ?? null) || strlen($post[$key]) > 2048) {
+						throw new \RuntimeException('error_meta_filter');
+					}
+					$options[$key] = html_entity_decode($post[$key], ENT_QUOTES, 'UTF-8');
+				}
+				if ($mode === 'preview') {
+					$data = $model->preview($options);
+					$data['pages'] = (int)ceil($data['total'] / $data['limit']);
+				} else {
+					if (!is_string($post['ticket'] ?? null) || !$post['ticket']) {
+						throw new \RuntimeException('error_meta_stale');
+					}
+					$data = $model->apply($options, $post['ticket']);
+					$this->clearMetaCache();
+				}
+			}
+			if ($mode === 'rollback') {
+				$this->clearMetaCache();
+			}
+			foreach (['items', 'batches'] as $key) {
+				foreach ($data[$key] ?? [] as $i => $row) {
+					$data[$key][$i]['kind'] = $this->language->get($row['type'] === 'all' ? 'meta_all' : 'audit_' . $row['type']);
+				}
+			}
+			$data['mode'] = $mode;
+			$json = ['html' => $this->load->view('extension/ocn_seo/other/meta_batch', $data)];
+		} catch (\Throwable $e) {
+			$key = $e->getMessage();
+			if (!in_array($key, ['error_meta_permission', 'error_meta_filter', 'error_meta_template', 'error_meta_stale', 'error_meta_limit'], true)) {
+				$key = 'error_meta_database';
+				$this->log->write('OCN SEO batch: ' . get_class($e) . ' ' . basename($e->getFile()) . ':' . $e->getLine());
+			}
+			$json = ['error' => $this->language->get($key)];
+		}
+		$this->response->setOutput(json_encode($json, JSON_INVALID_UTF8_SUBSTITUTE));
+	}
+
+	private function clearMetaCache(): void {
+		foreach (['product', 'category', 'manufacturer', 'information', 'article', 'topic'] as $type) {
+			$this->cache->delete($type);
+		}
 	}
 
 	/** Explicit, read-only scan. Opening the settings page never scans the catalogue. */

@@ -1,0 +1,49 @@
+{% if mode == 'preview' %}
+  <div class="my-3 fw-semibold">{{ meta_count }} · {{ total }}</div>
+  {% if items %}
+    <div class="table-responsive">
+      <table class="table table-bordered align-middle text-break">
+        <thead><tr><th>{{ audit_object }}</th><th>Title</th><th>Description</th></tr></thead>
+        <tbody>
+          {% for row in items %}
+            <tr>
+              <td><small class="text-body-secondary">{{ row.kind|escape }} #{{ row.id }}</small><br>{{ row.name|escape }}</td>
+              {% for field in ['title', 'description'] %}
+                <td>{% if row['change_' ~ field] %}{{ row[field]|escape }}{% else %}<small class="text-body-secondary">{{ meta_no_change }}</small>{% endif %}</td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="d-flex align-items-center flex-wrap gap-2">
+      {% if pages > 1 %}
+        <button type="button" class="btn btn-outline-secondary" data-meta="preview" data-page="{{ page - 1 }}"{% if page == 1 %} disabled{% endif %}>{{ audit_prev }}</button>
+        <span>{{ page }} {{ audit_of }} {{ pages }}</span>
+        <button type="button" class="btn btn-outline-secondary" data-meta="preview" data-page="{{ page + 1 }}"{% if page >= pages %} disabled{% endif %}>{{ audit_next }}</button>
+      {% endif %}
+      <button type="button" class="btn btn-primary ms-auto" data-meta="apply" data-ticket="{{ ticket|escape('html_attr') }}">{{ meta_apply }} ({{ total }})</button>
+    </div>
+  {% endif %}
+{% elseif mode == 'history' %}
+  {% if batches %}
+    <div class="table-responsive mt-3">
+      <table class="table table-bordered align-middle mb-0">
+        <thead><tr><th>{{ meta_date }}</th><th>{{ meta_type }}</th><th>{{ meta_pages }}</th><th>{{ meta_result }}</th></tr></thead>
+        <tbody>
+          {% for row in batches %}
+            <tr>
+              <td>#{{ row.batch_id }} · {{ row.date_added|escape }}</td><td>{{ row.kind|escape }}</td><td>{{ row.changed }}</td>
+              <td>{% if row.rolled_back %}{{ meta_undone }}{% if row.skipped %} · {{ meta_skip }} {{ row.skipped }}{% endif %}{% else %}<button type="button" class="btn btn-sm btn-outline-danger" data-meta="rollback" data-id="{{ row.batch_id }}">{{ meta_undo }} #{{ row.batch_id }}</button>{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}<p class="mt-3 mb-0">{{ meta_empty }}</p>{% endif %}
+{% else %}
+  <div class="alert {{ skipped ? 'alert-warning' : 'alert-success' }} mt-3 mb-0">
+    #{{ batch_id }} · {{ mode == 'apply' ? meta_saved : meta_restored }} {{ changed }}{% if skipped %} · {{ meta_skip }} {{ skipped }}{% endif %}
+    {% if mode == 'apply' %}<button type="button" class="btn btn-sm btn-outline-danger ms-2" data-meta="rollback" data-id="{{ batch_id }}">{{ meta_undo }} #{{ batch_id }}</button>{% endif %}
+  </div>
+{% endif %}
