@@ -1,5 +1,13 @@
 # OCN: SEO для OpenCart 4.1
 
+> **Вы используете это ПО на свой страх и риск. Автор не несёт никакой ответственности**
+>
+> Массовые правки могут заменить адреса, заголовки и метаданные страниц. Сначала проверьте действие на тестовом магазине. Применяйте изменения в действующем магазине, только если понимаете последствия. Перед опасной операцией сделайте независимую резервную копию файлов и базы данных.
+>
+> **You use this software at your own risk. The author accepts no liability whatsoever.**
+>
+> Bulk changes can overwrite URLs, headings and page metadata. Test the action on a test store first. Proceed on a live store only if you understand the consequences. Make an independent backup of the files and database before any destructive action.
+
 [Версия 1.1.0-beta.6](CHANGELOG.md) · OpenCart 4.1.0.4 · PHP от 8.1 · `ocn_seo.ocmod.zip`
 
 ### Сохранение шаблонов и автозаполнение

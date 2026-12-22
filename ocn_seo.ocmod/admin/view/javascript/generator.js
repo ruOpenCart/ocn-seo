@@ -142,6 +142,7 @@
 
   async function run(action, targetPage = 1, final = false) {
     if (request || (action === 'apply' && (!review?.ticket || !ui.confirm.checked))) return
+    if (action === 'apply' && !confirmSeoRisk(document.getElementById('form-seo').dataset.riskReplace)) return
     applying = action === 'apply'
     const params = applying ? new URLSearchParams(review.params) : query()
     if (!applying && final) {
@@ -150,7 +151,6 @@
     params.set('action', action)
     params.set('page', String(targetPage))
     if (applying) {
-      if (!confirmSeoRisk(document.getElementById('form-seo').dataset.riskReplace)) return
       params.set('ocn_risk_ack', '1')
       params.set('ticket', review.ticket)
     }
