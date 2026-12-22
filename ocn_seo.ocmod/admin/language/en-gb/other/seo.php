@@ -158,6 +158,13 @@ $_['button_redirect_create'] = 'Create redirect';
 $_['button_not_found_clear'] = 'Clear the log';
 
 // Error
+$_['error_generator_risk'] = 'Confirm this operation after testing it on a test store.';
+$_['risk_generate'] = 'New URLs will be generated for all selected page types. Search links may change.';
+$_['risk_replace'] = 'Existing URLs will be replaced. Old links may stop working without redirects.';
+$_['risk_delete'] = 'Selected redirects will be deleted. Old links may stop working.';
+$_['risk_import'] = 'Importing redirects may change visitor destinations and make pages inaccessible.';
+$_['risk_log'] = 'Selected entries in the 404 log will be permanently deleted.';
+$_['risk_clear'] = 'All entries in the 404 log will be permanently deleted.';
 $_['error_permission']     = 'Warning: You do not have permission to modify the SEO settings!';
 $_['error_entity']         = 'Unknown item type.';
 $_['error_redirect_from']  = 'Enter the old address: a page path or URL, not the store root.';

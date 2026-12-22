@@ -348,6 +348,8 @@ class Seo extends \Opencart\System\Engine\Controller {
 
 		if (!$this->user->hasPermission('modify', 'extension/ocn_seo/other/seo')) {
 			$json['error'] = $this->language->get('error_permission');
+		} elseif (($this->request->post['ocn_risk_ack'] ?? '') !== '1') {
+			$json['error'] = $this->language->get('error_generator_risk');
 		} elseif (!isset($entities[$code])) {
 			$json['error'] = $this->language->get('error_entity');
 		}
@@ -628,6 +630,9 @@ class Seo extends \Opencart\System\Engine\Controller {
 					'search' => html_entity_decode($post['search'] ?? '', ENT_QUOTES, 'UTF-8'), 'missing' => $post['missing'] === '1',
 					'ids' => array_map($number, $ids), 'page' => $number($post['page'] ?? '1')];
 				if ($action === 'apply') {
+					if (($post['ocn_risk_ack'] ?? '') !== '1') {
+						throw new \RuntimeException('error_generator_risk');
+					}
 					$review = $this->session->data['ocn_seo_review'] ?? [];
 					unset($this->session->data['ocn_seo_review']);
 					if (!$review || ($post['ticket'] ?? '') !== $review[0] || $review[1] < time() || $review[2] !== $this->user->getId()) {
@@ -727,6 +732,9 @@ class Seo extends \Opencart\System\Engine\Controller {
 			}
 
 			$mode = $post['mode'] ?? '';
+			if (in_array($mode, ['apply', 'rollback'], true) && ($post['ocn_risk_ack'] ?? '') !== '1') {
+				throw new \RuntimeException('error_meta_risk');
+			}
 			if (!in_array($mode, ['preview', 'apply', 'history', 'rollback', 'loadTemplate', 'saveTemplate'], true)) {
 				throw new \RuntimeException('error_meta_filter');
 			}
@@ -802,7 +810,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 			$json = ['html' => $this->load->view('extension/ocn_seo/other/meta_batch', $data)];
 		} catch (\Throwable $e) {
 			$key = $e->getMessage();
-			if (!in_array($key, ['error_meta_permission', 'error_meta_filter', 'error_meta_template', 'error_meta_stale', 'error_meta_limit', 'error_meta_id', 'error_meta_fields'], true)) {
+			if (!in_array($key, ['error_meta_risk', 'error_meta_permission', 'error_meta_filter', 'error_meta_template', 'error_meta_stale', 'error_meta_limit', 'error_meta_id', 'error_meta_fields'], true)) {
 				$key = 'error_meta_database';
 				$this->log->write('OCN SEO batch: ' . get_class($e) . ' ' . basename($e->getFile()) . ':' . $e->getLine());
 			}

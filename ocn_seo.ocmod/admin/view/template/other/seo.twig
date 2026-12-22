@@ -39,7 +39,7 @@
           {% endif %}
           <li class="nav-item"><a href="#tab-version" id="link-version" data-bs-toggle="tab" class="nav-link">{{ tab_version }}</a></li>
         </ul>
-        <form id="form-seo" action="{{ save }}" method="post" data-oc-toggle="ajax">
+        <form id="form-seo" data-risk-replace="{{ risk_replace|escape('html_attr') }}" action="{{ save }}" method="post" data-oc-toggle="ajax">
         <div class="tab-content">
           <div id="tab-general" class="tab-pane active">
               <div class="row mb-3">
@@ -283,7 +283,7 @@
             </div>
             <div class="form-text mb-3">{{ audit_hint }}</div>
             {% if can_modify %}
-              <details id="meta-batch" class="border rounded p-3 mb-3" data-endpoint="{{ meta_url|replace({'&amp;':'&'})|escape('html_attr') }}" data-confirm="{{ meta_confirm|escape('html_attr') }}" data-error="{{ error_meta_database|escape('html_attr') }}">
+              <details id="meta-batch" data-risk-meta="{{ risk_meta|escape('html_attr') }}" class="border rounded p-3 mb-3" data-endpoint="{{ meta_url|replace({'&amp;':'&'})|escape('html_attr') }}" data-confirm="{{ meta_confirm|escape('html_attr') }}" data-error="{{ error_meta_database|escape('html_attr') }}">
                 <summary class="fw-semibold text-primary">{{ meta_open }}</summary>
                 <p class="my-3">{{ meta_scope }}</p>
                 <div class="row g-3">
@@ -537,7 +537,12 @@ $('#button-clear').on('click', function() {
     });
 });
 
+function confirmSeoRisk(message) {
+    return message && window.ocnRiskText && window.confirm(message + '\n\n' + window.ocnRiskText);
+}
+
 $('#button-generate').on('click', function() {
+    if (!confirmSeoRisk('{{ risk_generate|escape('js') }}')) return;
     var button = this;
 
     var queue = [];
@@ -571,6 +576,8 @@ $('#button-generate').on('click', function() {
 
         $.ajax({
             url: url,
+            type: 'post',
+            data: {ocn_risk_ack: '1'},
             dataType: 'json',
             success: function(json) {
                 if (json['error']) {
@@ -725,7 +732,7 @@ $('#button-generate').on('click', function() {
             return this.value;
         }).get();
 
-        if (!selected.length || !confirm('{{ text_confirm }}')) {
+        if (!selected.length || !confirmSeoRisk('{{ risk_delete|escape('js') }}')) {
             return;
         }
 
@@ -733,7 +740,7 @@ $('#button-generate').on('click', function() {
             url: base + '&action=delete',
             type: 'post',
             dataType: 'json',
-            data: {selected: selected},
+            data: {selected: selected, ocn_risk_ack: '1'},
             success: function(json) {
                 notify(json);
 
@@ -791,6 +798,7 @@ $('#button-generate').on('click', function() {
     });
 
     var deleteLog = function(url, data) {
+        data.ocn_risk_ack = '1';
         $.ajax({
             url: url,
             type: 'post',
@@ -811,25 +819,26 @@ $('#button-generate').on('click', function() {
             return this.value;
         }).get();
 
-        if (selected.length && confirm('{{ text_confirm }}')) {
+        if (selected.length && confirmSeoRisk('{{ risk_log|escape('js') }}')) {
             deleteLog(base + '&action=logDelete', {selected: selected});
         }
     });
 
     $('#button-not-found-clear').on('click', function() {
-        if (confirm('{{ text_confirm }}')) {
+        if (confirmSeoRisk('{{ risk_clear|escape('js') }}')) {
             deleteLog(base + '&action=logDelete&all=1', {});
         }
     });
 
     $('#button-redirect-import').on('click', function() {
+        if (!confirmSeoRisk('{{ risk_import|escape('js') }}')) return;
         var button = this;
 
         $.ajax({
             url: base + '&action=import',
             type: 'post',
             dataType: 'json',
-            data: {import: $('#input-redirect-import').val()},
+            data: {import: $('#input-redirect-import').val(), ocn_risk_ack: '1'},
             beforeSend: function() {
                 $(button).button('loading');
             },

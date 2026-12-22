@@ -149,7 +149,11 @@
     }
     params.set('action', action)
     params.set('page', String(targetPage))
-    if (applying) params.set('ticket', review.ticket)
+    if (applying) {
+      if (!confirmSeoRisk(document.getElementById('form-seo').dataset.riskReplace)) return
+      params.set('ocn_risk_ack', '1')
+      params.set('ticket', review.ticket)
+    }
 
     // No mutation can be retried with a stale ticket or triggered by form submission.
     const pending = new AbortController()

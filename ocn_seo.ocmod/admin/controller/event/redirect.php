@@ -134,6 +134,8 @@ class Redirect extends \Opencart\System\Engine\Controller {
 
 		if (!$this->user->hasPermission('modify', 'extension/ocn_seo/other/seo')) {
 			$json['error'] = $this->language->get('error_permission');
+		} elseif (($this->request->post['ocn_risk_ack'] ?? '') !== '1') {
+			$json['error'] = $this->language->get('error_generator_risk');
 		}
 
 		if (!$json) {
@@ -163,6 +165,8 @@ class Redirect extends \Opencart\System\Engine\Controller {
 
 		if (!$this->user->hasPermission('modify', 'extension/ocn_seo/other/seo')) {
 			$json['error'] = $this->language->get('error_permission');
+		} elseif (($this->request->post['ocn_risk_ack'] ?? '') !== '1') {
+			$json['error'] = $this->language->get('error_generator_risk');
 		}
 
 		$lines = preg_split('/\r\n|\r|\n/', html_entity_decode((string)($this->request->post['import'] ?? ''), ENT_QUOTES, 'UTF-8')) ?: [];
@@ -327,6 +331,8 @@ class Redirect extends \Opencart\System\Engine\Controller {
 
 		if (!$this->user->hasPermission('modify', 'extension/ocn_seo/other/seo')) {
 			$json['error'] = $this->language->get('error_permission');
+		} elseif (($this->request->post['ocn_risk_ack'] ?? '') !== '1') {
+			$json['error'] = $this->language->get('error_generator_risk');
 		}
 
 		if (!$json) {

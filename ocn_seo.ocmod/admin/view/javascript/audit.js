@@ -79,13 +79,16 @@
         state.textContent = '';
         output.replaceChildren();
       }
-      if (mode === 'rollback' && !confirm(batch.dataset.confirm)) return;
       const body = new URLSearchParams({
         mode, store_id: store.value, language_id: lang.value, auto: auto.checked ? '1' : '0',
         type: type.value, field: field.value, title_template: title.value,
         description_template: description.value, h1_template: h1.value, page: button.dataset.page || '1',
         batch_id: button.dataset.id || '0', ticket: button.dataset.ticket || ''
       });
+      if (mode === 'rollback' || mode === 'apply') {
+        if (!confirmSeoRisk(mode === 'rollback' ? batch.dataset.confirm : batch.dataset.riskMeta)) return;
+        body.set('ocn_risk_ack', '1');
+      }
       const controls = batch.querySelectorAll('button:enabled, select:enabled, input:enabled');
       store.disabled = lang.disabled = true;
       controls.forEach(el => el.disabled = true);
