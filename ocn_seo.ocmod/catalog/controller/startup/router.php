@@ -118,7 +118,12 @@ class Router extends \Opencart\System\Engine\Controller {
 			$this->languages[$language['code']] = $language;
 		}
 
-		$this->decode();
+		// Admin createStoreInstance() supplies a synthetic request without clean().
+		// Keep link generation, but never decode or redirect the admin URL.
+		$incoming = is_callable([$this->request, 'clean']) && ($this->request->server['REQUEST_METHOD'] ?? '') !== 'CLI';
+		if ($incoming) {
+			$this->decode();
+		}
 
 		// The links of the core rewrite go away with its URL object.
 		$url = new \Opencart\System\Library\Url($this->config->get('config_url'));
@@ -126,7 +131,7 @@ class Router extends \Opencart\System\Engine\Controller {
 
 		$this->registry->set('url', $url);
 
-		if ($this->config->get('other_seo_url_redirect')) {
+		if ($incoming && $this->config->get('other_seo_url_redirect')) {
 			$this->redirect();
 		}
 	}

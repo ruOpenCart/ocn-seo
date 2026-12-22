@@ -65,11 +65,20 @@ function visit(string $address, string $expected, string $method = 'GET'): void 
 	parse_str(parse_url($address, PHP_URL_QUERY) ?? '', $_GET);
 	$path = trim(parse_url($address, PHP_URL_PATH), '/');
 	if ($path !== '' && $path !== 'index.php') $_GET['_route_'] = $path;
+	if ($method === 'ADMIN') {
+		$r->set('request', (object)['get' => [], 'server' => $stub->server]);
+	}
 	(new Router($r))->index();
+	if (in_array($method, ['ADMIN', 'CLI'], true)) {
+		if ($stub->location || $r->get('request')->get || !$r->has('url')) throw new RuntimeException('Synthetic request decoded or lost URL builder');
+		return;
+	}
 	$actual = $stub->location ?: $stub->get['route'] . (isset($stub->get['product_id']) ? ':' . $stub->get['product_id'] : '');
 	if ($actual !== $expected) throw new RuntimeException("$address got $actual instead of $expected");
 }
 
+visit('/index.php?route=extension/ocn_admin/other/admin.service', '', 'ADMIN');
+visit('/phone', '', 'CLI');
 visit('/phone', 'product/product:40');
 visit('/en/phone', 'product/product:43');
 visit('/phone?language=en-gb', '301 /en/phone');
