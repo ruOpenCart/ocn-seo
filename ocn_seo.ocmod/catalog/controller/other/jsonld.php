@@ -25,6 +25,17 @@ class Jsonld extends \Opencart\System\Engine\Controller {
 			return;
 		}
 
+		// A theme can return page data instead of a rendered document, even on a product route.
+		$requested = $this->request->server['HTTP_X_OCN_DATA'] ?? $this->request->server['REDIRECT_HTTP_X_OCN_DATA'] ?? '';
+		if (trim((string)$requested) === '1' || !preg_match('/^(?:\xEF\xBB\xBF)?\s*</', $output)) {
+			return;
+		}
+
+		$pos = strripos($output, '</body>');
+		if ($pos === false) {
+			return;
+		}
+
 		$items = [];
 
 		if (str_ends_with($route, 'common/home')) {
@@ -55,9 +66,7 @@ class Jsonld extends \Opencart\System\Engine\Controller {
 			$html .= '<script type="application/ld+json">' . json_encode(['@context' => 'https://schema.org'] + $item, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>' . "\n";
 		}
 
-		$pos = strripos($output, '</body>');
-
-		$output = $pos !== false ? substr_replace($output, $html, $pos, 0) : $output . $html;
+		$output = substr_replace($output, $html, $pos, 0);
 	}
 
 	/**

@@ -10,7 +10,9 @@
 >
 > Bulk changes can overwrite URLs, headings and page metadata. Test the action on a test store first. Proceed on a live store only if you understand the consequences. Make an independent backup of the files and database before any destructive action.
 
-[Версия 1.1.0-beta.6](CHANGELOG.md) · OpenCart 4.1.0.4 · PHP от 8.1 · `ocn_seo.ocmod.zip`
+[Версия 1.1.0](CHANGELOG.md) · OpenCart 4.1.0.4 · PHP от 8.1 · `ocn_seo.ocmod.zip`
+
+Для обновления через OCN Updater поддерживаются 1.0.0, 1.0.1-beta.1–2 и 1.1.0-beta.1–8. Встроенная библиотека OCN Kit 0.2.0 входит в ZIP. Перед переходом сохраните независимую копию базы и файлов. После обновления проверьте ЧПУ, заголовки H1 и автозаполнение метаданных для каждого языка. Возврат файлов старой версии не отменяет правки каталога и настроек, сделанные после обновления.
 
 ### Сохранение шаблонов и автозаполнение
 
@@ -194,6 +196,8 @@ php extension/ocn_seo/system/library/history_key.php up
 | Open Graph | `og:type` (product у товара, article у статьи, иначе website), `og:site_name`, `og:title`, `og:description`, `og:url` (canonical), `og:image`, `og:locale` (из локали или кода языка: ru-ru — ru_RU), `twitter:card` (summary_large_image у товара и статьи с картинкой), `twitter:title`, `twitter:description`, `twitter:image`. Картинка — исходный файл товара, категории, производителя или статьи, иначе логотип магазина |
 
 ## Микроразметка JSON-LD
+
+Модуль добавляет разметку только в HTML-страницу с закрывающим тегом `</body>`. При запросе данных AI Simple с заголовком `X-OCN-Data: 1` ответ остаётся без изменений. При проверке карточки переключите опцию и убедитесь, что цена пересчитывается.
 
 События `ocn_seo_jsonld_<страница>` (`catalog/view/<страница>/after` → `extension/ocn_seo/other/jsonld.page`) вставляют `<script type="application/ld+json">` перед `</body>` страниц из `ocn_seo_jsonld_views`: `common/home`, `product/product`, `product/category`, `product/manufacturer_info`, `product/special`, `information/information`, `cms/blog`, `cms/blog_info`.
 
