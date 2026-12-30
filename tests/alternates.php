@@ -28,6 +28,7 @@ $stub = new class {
 	public array $languages = [['code'=>'ru-ru', 'language_id'=>2], ['code'=>'en-gb', 'language_id'=>1]];
 	public array $ids = [1,2];
 	public bool $collision = false;
+	public string $origin = 'https://example.org';
 	public function model(string $route): void {}
 	public function getLanguages(): array { return $this->languages; }
 	public function query(string $sql): object {
@@ -36,7 +37,7 @@ $stub = new class {
 	public function rewrite(string $url): string {
 		$english = str_contains($url,'language=en-gb') && !$this->collision;
 		$home = str_contains($url,'common/home');
-		return 'https://example.org/shop/' . ($home ? 'en-gb' : ($english ? 'en-gb/mobile' : 'phone'));
+		return $this->origin . '/shop/' . ($home ? 'en-gb' : ($english ? 'en-gb/mobile' : 'phone'));
 	}
 };
 foreach (['db','load','request','model_localisation_language'] as $name) $r->set($name, $stub);
@@ -49,7 +50,7 @@ $meta = new Meta($r);
 $render = static function (int $expected, bool $noindex = false, string $head = '') use ($stub, $meta): array {
 	$route = 'common/header';
 	$html = '<head><base href="https://example.org/shop/">' . $head . '</head>';
-	$data = ['ocn_seo_canonical'=>'https://example.org' . $stub->server['REQUEST_URI'], 'ocn_seo_noindex'=>$noindex];
+	$data = ['ocn_seo_canonical'=>$stub->origin . $stub->server['REQUEST_URI'], 'ocn_seo_noindex'=>$noindex];
 	$meta->after($route, $data, $html);
 	preg_match_all('/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/', $html, $matches);
 	if (count($matches[0]) !== $expected) throw new RuntimeException($html);
@@ -60,6 +61,20 @@ if ($set !== ['ru-ru'=>'https://example.org/shop/phone', 'en-gb'=>'https://examp
 $config->set('config_language','en-gb');
 $stub->server['REQUEST_URI'] = '/shop/en-gb/mobile';
 if ($render(3) !== $set) throw new RuntimeException('Not reciprocal');
+$stub->origin = 'https://second.test';
+$config->set('config_store_id', 7);
+$config->set('config_url', $stub->origin . '/shop/');
+$second = new Opencart\System\Library\Url($stub->origin . '/shop/');
+$second->addRewrite($stub);
+$r->set('url', $second);
+if ($render(3)['ru-ru'] !== 'https://second.test/shop/phone') throw new RuntimeException('Shop domain leak');
+$stub->ids = [1];
+$render(0);
+$stub->ids = [1,2];
+$stub->origin = 'https://example.org';
+$config->set('config_store_id', 0);
+$config->set('config_url', $stub->origin . '/shop/');
+$r->set('url',$url);
 $render(0, true);
 $render(0, false, '<link hreflang="en-gb" rel="alternate" href="/">');
 $stub->ids = [1];

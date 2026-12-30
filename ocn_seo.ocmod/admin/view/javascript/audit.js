@@ -7,6 +7,8 @@
   const lang = tab.querySelector('#audit-language');
   store.addEventListener('change', () => results.replaceChildren());
   lang.addEventListener('change', () => results.replaceChildren());
+  const consent = tab.querySelector('#audit-consent-language');
+  consent?.addEventListener('change', () => results.replaceChildren());
   const batch = tab.querySelector('#meta-batch');
   if (batch) {
     const output = batch.querySelector('#meta-results');
@@ -136,6 +138,15 @@
       filter: button.dataset.auditFilter, page: button.dataset.page || '1'
     });
     const mode = button.dataset.auditFilter;
+    if (mode === 'consent') body.set('language_id', consent.value);
+    if (mode.startsWith('map_')) {
+      if (button.dataset.risk) {
+        if (!confirmSeoRisk(button.dataset.risk)) return;
+        body.set('ocn_risk_ack', '1');
+      }
+      body.set('category', tab.querySelector('#audit-map-category').value);
+      body.set('ticket', button.dataset.ticket || '');
+    }
     if (mode === 'page_markup' || mode === 'redirect_trace') {
       body.set('url', tab.querySelector('#audit-page-url').value.trim());
       if (mode === 'page_markup') body.set('markup', tab.querySelector('#audit-page-markup').value);
@@ -147,9 +158,15 @@
       const response = await fetch(tab.dataset.endpoint, {method: 'POST', body, redirect: 'error'});
       if (!response.ok) throw new Error();
       const json = await response.json();
-      if (!json.html) throw new Error();
+      if (!json.html) {
+        const message = document.createElement('div');
+        message.className = 'alert alert-danger';
+        message.textContent = json.error || tab.dataset.error;
+        results.replaceChildren(message);
+        return;
+      }
       results.innerHTML = json.html;
-      if (button.dataset.page) results.scrollIntoView({block: 'start'});
+      if (button.dataset.page || mode.startsWith('map_') || mode === 'consent') results.scrollIntoView({block: 'start'});
     } catch {
       const error = document.createElement('div');
       error.className = 'alert alert-danger';

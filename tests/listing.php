@@ -65,6 +65,15 @@ foreach (['filter', 'ocf_stock', 'ocf_brand', 'sort', 'limit'] as $key) {
 	check($data['ocn_seo_noindex'] && count($data['links']) === 1, $key);
 	check(str_ends_with($data['ocn_seo_canonical'], 'path=20_27'), 'base canonical');
 }
+$config->set('config_store_id', 7);
+$config->set('config_url', 'https://second.test/shop/');
+$registry->set('url', new Opencart\System\Library\Url('https://second.test/shop/'));
+check(str_starts_with($page($get)['ocn_seo_canonical'], 'https://second.test/shop/'), 'second shop canonical');
+check(str_ends_with($page($get)['ocn_seo_canonical'], 'page=2'), 'second shop pagination');
+check($page($get + ['filter'=>'1'])['ocn_seo_noindex'], 'second shop filter');
+$config->set('config_store_id', 0);
+$config->set('config_url', 'https://example.org/shop/');
+$registry->set('url', new Opencart\System\Library\Url('https://example.org/shop/'));
 check($page(['route' => 'common/home', 'page' => 3])['title'] === 'Shop', 'ignore non-listing');
 $config->set('config_name', 'Demo Store');
 $data = ['title' => '', 'links' => []];

@@ -75,7 +75,30 @@ class History extends \Opencart\System\Engine\Controller {
 			$this->db->query("DELETE FROM `" . DB_PREFIX . "ocn_seo_url_history` WHERE `store_id` = '" . (int)$row['store_id'] . "' AND language_id = " . (int)$row['language_id'] . " AND `keyword` = '" . $this->db->escape((string)$row['keyword']) . "'");
 		}
 
+		// Only explicitly armed category saves defer automatic history, and only in their own scope.
+		$deferred = [];
+		if (($item['key'] ?? '') === 'path' && $this->user->hasPermission('modify', 'extension/ocn_seo/other/seo')
+			&& $this->user->hasPermission('modify', 'catalog/category')) {
+			foreach ($this->session->data['ocn_seo_maps'] ?? [] as $scope=>$group) {
+				if ($group['state'] !== 'waiting' || $group['category'] !== (int)$item['id']) continue;
+				$rows = [];
+				foreach (self::$before as $slot=>$old) {
+					if ($scope !== $old['store_id'] . ':' . $old['language_id'] || !isset($after[$slot]) || $old['keyword'] === $after[$slot]['keyword']) continue;
+					$parts = explode('_', $after[$slot]['value']);
+					$rows[$slot] = ['id'=>(int)end($parts), 'from'=>$old['keyword'], 'to'=>$after[$slot]['keyword'], 'path'=>$after[$slot]['value']];
+				}
+				$current = &$this->session->data['ocn_seo_maps'][$scope];
+				$current['state'] = !$rows ? 'unchanged' : (count($rows) > 200 ? 'large' : 'preview');
+				if ($current['state'] === 'preview') {
+					$current['rows'] = array_values($rows);
+					$deferred += $rows;
+				}
+				unset($current);
+			}
+		}
+
 		foreach (self::$before as $index => $row) {
+			if (isset($deferred[$index])) continue;
 			$keyword = $after[$index]['keyword'] ?? '';
 
 			if ($keyword !== $row['keyword'] && (!isset($item['seo_url_id']) || isset($after[$index]))) {

@@ -1,7 +1,13 @@
 <?php
 namespace Opencart\Admin\Model\Extension\OcnSeo\Other;
 
-/** Read-only check of content links. No HTTP requests, uploads or filesystem probes. */
+use Opencart\Extension\OcnSeo\System\Library\LinkProbe;
+use Opencart\Extension\OcnSeo\System\Library\Redirect;
+require_once dirname(__DIR__, 3) . '/system/library/redirect.php';
+
+require_once dirname(__DIR__, 3) . '/system/library/link_probe.php';
+
+/** Local first. Only the explicit HTTP mode probes the selected page of results. */
 class LinkAudit extends \Opencart\System\Engine\Model {
 	private const TYPES = [
 		'product_id' => ['product', 'product/product'],
@@ -20,13 +26,17 @@ class LinkAudit extends \Opencart\System\Engine\Model {
 	private string $suffix;
 	private int $defaultLanguage;
 
-	public function scan(int $store_id, int $language_id, int $limit = 100, int $offset = 0): array {
+	public function scan(int $store_id, int $language_id, int $limit = 100, int $offset = 0, bool $http = false): array {
 		$p = DB_PREFIX;
 		$this->store = $store_id;
 		$url = $store_id ? ($this->db->query("SELECT url FROM `{$p}store` WHERE store_id=$store_id")->row['url'] ?? '') : HTTP_CATALOG;
 		$this->base = parse_url($url) ?: [];
 		$this->languages = array_column($this->db->query("SELECT code, language_id FROM `{$p}language` WHERE status=1")->rows, 'language_id', 'code');
-		$this->defaultLanguage = (int)($this->languages[$this->config->get('config_language_catalog')] ?? $language_id);
+		$default = $this->config->get('config_language_catalog');
+		if ($store_id) {
+			$default = $this->db->query("SELECT value FROM `{$p}setting` WHERE store_id=$store_id AND `key`='config_language_catalog'")->row['value'] ?? $default;
+		}
+		$this->defaultLanguage = (int)($this->languages[$default] ?? $language_id);
 		$this->tables = array_column($this->db->query("SELECT TABLE_NAME AS t FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('{$p}ocn_seo_description','{$p}ocn_seo_url_history','{$p}ocn_seo_redirect')")->rows, 't');
 		$this->suffix = (string)$this->config->get('other_seo_url_suffix');
 		$this->rules = [];
@@ -36,14 +46,16 @@ class LinkAudit extends \Opencart\System\Engine\Model {
 			}
 		}
 
-		$result = ['issues' => [], 'checked' => 0, 'total' => 0, 'truncated' => false];
+		$result = ['http'=>$http, 'issues' => [], 'checked' => 0, 'total' => 0, 'truncated' => false];
 		$batch = [];
-		foreach (self::TYPES as [$type]) {
+		foreach (array_merge(array_values(self::TYPES), [['menu']]) as [$type]) {
 			$route = (in_array($type, ['article', 'topic'], true) ? 'cms/' : 'catalog/') . $type;
+			if ($type === 'menu') $route = 'extension/ocn_menu_builder/module/menu_builder';
 			if (!$this->user->hasPermission('access', $route)) {
 				continue;
 			}
-			foreach ($this->sources($type, $language_id) as $source) {
+			$sources = $type === 'menu' ? $this->menus($language_id) : $this->sources($type, $language_id);
+			foreach ($sources as $source) {
 				foreach ($this->links($source['description']) as $link) {
 					$batch[] = ['type'=>$type, 'id'=>(int)$source['id'], 'name'=>$source['name']] + $link;
 					if (count($batch) >= 100) {
@@ -57,7 +69,77 @@ class LinkAudit extends \Opencart\System\Engine\Model {
 			$this->inspect($batch, $this->defaultLanguage, $result, $offset, $limit);
 		}
 		$result['truncated'] = $result['total'] > $offset + count($result['issues']);
+		if (!$http && $this->rules) {
+			foreach ($result['issues'] as &$item) {
+				if ($item['reason'] !== 'redirect') continue;
+				[$path, $query] = array_pad(explode('?', $item['url'], 2), 2, '');
+				$query = Redirect::query($query);
+				$trace = Redirect::trace($this->db, $url, $path, $query, Redirect::find($this->db, $path, $query));
+				if (!$trace['steps']) continue;
+				$item['reason'] = match (true) {
+					$trace['limit'] => 'page_redirect_limit',
+					$trace['loop'] => 'page_redirect_loop',
+					count($trace['steps']) > 1 => 'page_redirect_chain',
+					default => 'redirect'
+				};
+				$item['chain'] = implode(' → ', array_map(static fn($step) => $step['code'] . ' ' . explode('?', $step['to'], 2)[0], $trace['steps']));
+			}
+			unset($item);
+		}
+		if ($http && $result['issues']) {
+			$probe = new LinkProbe($url);
+			foreach ($result['issues'] as &$item) {
+				$item['local'] = $item['reason'];
+				$item = $probe->check($item['url']) + $item;
+			}
+			unset($item);
+		}
 		return $result;
+	}
+
+	private function menus(int $language): \Generator {
+		$p = DB_PREFIX;
+		$code = array_search($language, $this->languages);
+		foreach ($this->db->query("SELECT module_id, name, setting FROM `{$p}module` WHERE code='ocn_menu_builder.menu_builder' ORDER BY module_id")->rows as $row) {
+			$settings = json_decode($row['setting'], true);
+			if (empty($settings['status']) || ($settings['store_id'] ?? -1) !== $this->store) continue;
+			yield from $this->nodes((array)($settings['nodes'] ?? []), (int)$row['module_id'], $row['name'], $language, $code);
+		}
+		$settings = array_column($this->db->query("SELECT `key`, value FROM `{$p}setting` WHERE store_id={$this->store}
+			AND `key` IN ('module_menu_builder_sections','module_menu_builder_status')")->rows, 'value', 'key');
+		if (empty($settings['module_menu_builder_status'])) return;
+		foreach (json_decode($settings['module_menu_builder_sections'] ?? '', true) ?: [] as $entry) {
+			if (empty($entry['status'])) continue;
+			foreach ($entry['groups'] ?? [] as $group) {
+				$nodes = [];
+				foreach ($group['links'] ?? [] as $link) {
+					$nodes[] = ['status'=>1, 'type'=>'link'] + $link;
+				}
+				foreach ($group['categories'] ?? [] as $id) {
+					$nodes[] = ['status'=>1, 'type'=>'category', 'id'=>$id];
+				}
+				yield from $this->nodes($nodes, 0, '#' . (int)$entry['category_id'], $language, $code);
+			}
+		}
+	}
+
+	private function nodes(array $nodes, int $id, string $name, int $language, string $code): \Generator {
+		foreach ($nodes as $node) {
+			if (empty($node['status'])) continue;
+			$href = '';
+			if (in_array($node['type'], ['link','banner'], true)) {
+				$href = $node['href'] ?? '';
+			} else {
+				foreach (self::TYPES as $key=>[$type,$route]) {
+					if ($node['type'] === $type) $href = 'index.php?' . http_build_query(['route'=>$route,$key=>(int)$node['id'],'language'=>$code]);
+				}
+			}
+			if (is_string($href) && $href !== '') {
+				yield ['id'=>$id, 'name'=>$name . ' / ' . ($node['name'][$language] ?? $node['type']),
+					'description'=>'<a href="' . htmlspecialchars(html_entity_decode($href, ENT_QUOTES), ENT_QUOTES) . '"></a>'];
+			}
+			yield from $this->nodes((array)($node['children'] ?? []), $id, $name, $language, $code);
+		}
 	}
 
 	private function sources(string $type, int $language): \Generator {
@@ -114,14 +196,15 @@ class LinkAudit extends \Opencart\System\Engine\Model {
 				}
 				$path = substr($path, strlen($base));
 			}
+			$slash = str_ends_with($path, '/');
 			$path = preg_replace('~^(?:\./)+~', '', trim(rawurldecode($path), '/'));
 			if (str_starts_with($path, '../') || preg_match('/\.(?:pdf|jpe?g|png|webp|gif|svg|xml|txt|zip|mp4|docx?|xlsx?)$/i', $path)) {
 				continue;
 			}
 			parse_str($info['query'] ?? '', $params);
-			$params = array_filter(array_intersect_key($params, self::TYPES + ['language'=>1,'route'=>1]), 'is_string');
-			$safe = array_filter($params, static fn(string $v): bool => (bool)preg_match('#^[a-zA-Z0-9_/.-]{1,120}$#D', $v));
-			$display = '/' . $path . ($safe ? '?' . http_build_query($safe) : '');
+			$params = array_filter(array_intersect_key($params, self::TYPES + ['language'=>1,'route'=>1,'page'=>1,'filter'=>1]), 'is_string');
+			$safe = array_filter($params, static fn(string $v): bool => (bool)preg_match('#^[a-zA-Z0-9_/.,-]{1,120}$#D', $v));
+			$display = '/' . $path . ($slash && $path !== '' ? '/' : '') . ($safe ? '?' . Redirect::query($safe) : '');
 			if ($path === 'index.php') {
 				$path = '';
 			}
@@ -190,7 +273,7 @@ class LinkAudit extends \Opencart\System\Engine\Model {
 		}
 		foreach ($batch as $link) {
 			$result['checked']++;
-			if ($link['reason'] === '') {
+			if (!$result['http'] && $link['reason'] === '') {
 				continue;
 			}
 			if ($result['total']++ >= $offset && count($result['issues']) < $limit) {
@@ -205,9 +288,10 @@ class LinkAudit extends \Opencart\System\Engine\Model {
 		$parts = $link['parts'];
 		$lang = (int)($this->languages[$params['language'] ?? ''] ?? $language);
 		$reason = '';
+		if (isset($params['language']) && !isset($this->languages[$params['language']])) return ['reason'=>'inactive'];
 		$path = mb_strtolower(explode('?', $link['url'], 2)[0]);
 		$missing = ['reason'=>'missing'];
-		if (isset($this->rules[$path]) || isset($this->rules[$path . '/']) || isset($this->rules[mb_strtolower($link['url'])])) {
+		if (isset($this->rules[$path]) || isset($this->rules[rtrim($path, '/')]) || isset($this->rules[$path . '/']) || isset($this->rules[mb_strtolower($link['url'])])) {
 			$missing = ['reason'=>'redirect'];
 		}
 		if (count($parts) > 20) {

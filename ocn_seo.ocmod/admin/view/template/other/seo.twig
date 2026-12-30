@@ -283,6 +283,31 @@
               </div>
             </div>
             <div class="form-text mb-3">{{ audit_hint }}</div>
+            {% if audit_modify %}
+              <button type="button" data-audit-filter="links_http" class="btn btn-outline-primary">{{ audit_http }}</button>
+              <p class="form-text">{{ audit_http_help }}</p>
+            {% endif %}
+            {% if audit_consent %}
+              <details class="mb-3">
+                <summary>{{ audit_consent_title }}</summary>
+                <p class="form-text">{{ audit_consent_help }}</p>
+                <label for="audit-consent-language" class="form-label">{{ audit_language }}</label>
+                <select id="audit-consent-language" class="form-select mb-2">
+                  {% for lang in consent_languages %}<option value="{{ lang.language_id }}">{{ lang.name|escape }} ({{ lang.code|escape }}){% if not lang.status %} — {{ audit_disabled }}{% endif %}</option>{% endfor %}
+                </select>
+                <button type="button" data-audit-filter="consent" class="btn btn-outline-primary">{{ audit_consent_title }}</button>
+              </details>
+            {% endif %}
+            {% if audit_map %}
+              <details class="mb-3">
+                <summary>{{ audit_map_title }}</summary>
+                <p class="form-text">{{ audit_map_help }}</p>
+                <label for="audit-map-category" class="form-label">{{ audit_category }} ID</label>
+                <input type="number" min="1" id="audit-map-category" class="form-control mb-2">
+                <button type="button" data-audit-filter="map_start" data-risk="{{ audit_map_risk|escape }}" class="btn btn-outline-primary">{{ audit_map_start }}</button>
+                <button type="button" data-audit-filter="map_show" class="btn btn-outline-primary">{{ audit_map_show }}</button>
+              </details>
+            {% endif %}
             <details class="border rounded p-3 mb-3">
               <summary>{{ audit_page_title }}</summary>
               <p class="form-text mt-2">{{ audit_page_help }}</p>

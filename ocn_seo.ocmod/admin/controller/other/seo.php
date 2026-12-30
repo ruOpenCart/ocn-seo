@@ -154,6 +154,10 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$this->load->language('extension/ocn_seo/other/audit');
 		$this->load->model('localisation/language');
 		$data['audit_languages'] = array_filter($this->model_localisation_language->getLanguages(), static fn($row) => $row['status']);
+		$data['consent_languages'] = $this->model_localisation_language->getLanguages();
+		$data['audit_modify'] = $this->user->hasPermission('modify', self::ROUTE);
+		$data['audit_map'] = $data['audit_modify'] && $this->user->hasPermission('modify', 'catalog/category') && $this->user->hasPermission('access', 'catalog/category');
+		$data['audit_consent'] = $this->user->hasPermission('access', 'catalog/information');
 		$data['audit_default'] = $this->config->get('config_language_catalog');
 		if (count($data['audit_languages']) > 1 && $this->config->get('other_seo_url_history')) {
 			$history = $this->db->escape(DB_PREFIX . 'ocn_seo_url_history');
@@ -752,7 +756,8 @@ class Seo extends \Opencart\System\Engine\Controller {
 			$language = (int)$post['language_id'];
 			$this->load->model('setting/store');
 			$this->load->model('localisation/language');
-			if (($store && !$this->model_setting_store->getStore($store)) || empty($this->model_localisation_language->getLanguage($language)['status'])) {
+			$lang = $this->model_localisation_language->getLanguage($language);
+			if (($store && !$this->model_setting_store->getStore($store)) || !$lang || ($filter !== 'consent' && empty($lang['status']))) {
 				throw new \RuntimeException('error_meta_filter');
 			}
 			$this->load->model('extension/ocn_seo/other/meta_batch');
@@ -839,7 +844,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$post = $this->request->post;
 		$json = ['error' => $this->language->get('audit_error')];
 		try {
-			$filters = ['', 'missing_url', 'missing_title', 'missing_description', 'missing_h1', 'duplicate_url', 'duplicate_title', 'duplicate_description', 'duplicate_h1', 'links', 'page_markup', 'redirect_trace'];
+			$filters = ['', 'missing_url', 'missing_title', 'missing_description', 'missing_h1', 'duplicate_url', 'duplicate_title', 'duplicate_description', 'duplicate_h1', 'links', 'links_http', 'consent', 'map_show', 'map_start', 'map_apply', 'map_undo', 'map_cancel', 'page_markup', 'redirect_trace'];
 			$filter = $post['filter'] ?? '';
 			if (!$token || ($this->request->get['user_token'] ?? '') !== $token || ($this->request->server['REQUEST_METHOD'] ?? '') !== 'POST'
 				|| !$this->user->hasPermission('access', self::ROUTE) || !in_array($filter, $filters, true)) {
@@ -864,10 +869,28 @@ class Seo extends \Opencart\System\Engine\Controller {
 				$this->response->setOutput(json_encode($this->pageAudit($filter, $store), JSON_INVALID_UTF8_SUBSTITUTE));
 				return;
 			}
-			$links = $filter === 'links';
+			if ($filter === 'consent' || str_starts_with($filter, 'map_')) {
+				$data = $this->auditTools($filter, $store, $language, $token);
+				$data['language_name'] = $lang['code'];
+				$this->response->setOutput(json_encode(['html'=>$this->load->view('extension/ocn_seo/other/audit_tools', $data)], JSON_INVALID_UTF8_SUBSTITUTE));
+				return;
+			}
+			$http = $filter === 'links_http';
+			if ($http && !$this->user->hasPermission('modify', self::ROUTE)) throw new \InvalidArgumentException();
+			if ($http) {
+				$limit = 5;
+				$offset = ($page - 1) * $limit;
+			}
+			$links = $filter === 'links' || $http;
 			if ($links) {
 				$this->load->model('extension/ocn_seo/other/link_audit');
-				$data = $this->model_extension_ocn_seo_other_link_audit->scan($store, $language, $limit, $offset);
+				try {
+					$data = $this->model_extension_ocn_seo_other_link_audit->scan($store, $language, $limit, $offset, $http);
+				} catch (\InvalidArgumentException $e) {
+					if (!$http) throw $e;
+					$this->response->setOutput(json_encode(['error'=>$this->language->get('audit_http_unavailable')]));
+					return;
+				}
 			} else {
 				$this->load->model('extension/ocn_seo/other/diagnostics');
 				$data = $this->model_extension_ocn_seo_other_diagnostics->scan($store, $language, $limit, $filter, $offset);
@@ -875,7 +898,8 @@ class Seo extends \Opencart\System\Engine\Controller {
 			$entities = $this->getPackageConfig()['ocn_seo_entities'];
 			foreach ($data['issues'] as &$item) {
 				$type = $item['type'];
-				$route = $entities[$type]['route'];
+				$route = $type === 'menu' ? 'extension/ocn_menu_builder/module/menu_builder' : $entities[$type]['route'];
+				if ($http) $item['local_label'] = $this->language->get('audit_' . ($item['local'] ?: 'available'));
 				$item['label'] = $this->language->get('audit_' . ($links ? $item['reason'] : $item['issue']));
 				$item['kind'] = $this->language->get('audit_' . $type);
 				$item['name'] = html_entity_decode($item['name'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
@@ -883,10 +907,15 @@ class Seo extends \Opencart\System\Engine\Controller {
 					$item['value'] = html_entity_decode($item['value'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
 				}
 				if ($this->user->hasPermission('access', $route)) {
+					if ($type === 'menu') {
+						$item['edit'] = $this->url->link($route, 'user_token=' . $token . ($item['id'] ? '&module_id=' . (int)$item['id'] : ''), true);
+						continue;
+					}
 					$item['edit'] = $this->url->link($route . '.form', 'user_token=' . $token . '&' . $type . '_id=' . (int)$item['id'], true);
 				}
 			}
 			unset($item);
+			$data['language_name'] = $lang['code'];
 			$data['links_mode'] = $links;
 			$data['filter'] = $filter;
 			$data['page'] = $page;
@@ -903,6 +932,43 @@ class Seo extends \Opencart\System\Engine\Controller {
 		}
 		$this->response->setOutput(json_encode($json, JSON_INVALID_UTF8_SUBSTITUTE));
 	}
+	private function auditTools(string $filter, int $store, int $language, string $token): array {
+		$post = $this->request->post;
+		if ($filter === 'consent') {
+			if (!$this->user->hasPermission('access', 'catalog/information')) throw new \InvalidArgumentException();
+			$this->load->model('extension/ocn_seo/other/consent_audit');
+			$data = $this->model_extension_ocn_seo_other_consent_audit->scan($store, $language);
+			$route = 'extension/ocn_translate/other/translate';
+			$source = 0;
+			foreach ($this->model_localisation_language->getLanguages() as $entry) {
+				if ((int)$entry['language_id'] !== $language && (!$source || $entry['code'] === $data['source'])) $source = (int)$entry['language_id'];
+			}
+			$this->load->model('setting/extension');
+			$translate = $source && $this->user->hasPermission('access', $route)
+				&& ($this->model_setting_extension->getExtensionByCode('other', 'translate')['extension'] ?? '') === 'ocn_translate';
+			foreach ($data['rows'] as &$row) {
+				$row['label'] = $this->language->get('audit_' . $row['key']);
+				$row['status'] = $this->language->get('audit_' . $row['state']);
+				if ($row['id']) {
+					$row['edit'] = $this->url->link('catalog/information.form', "user_token=$token&information_id={$row['id']}", true);
+					if ($translate && $row['state'] === 'untranslated') {
+						$row['translate'] = $this->url->link($route, "user_token=$token&kind={$row['kind']}&source=$source&target=$language&store=$store&missing=0&q={$row['id']}", true);
+					}
+				}
+			}
+			unset($row);
+			return ['consent'=>true] + $data;
+		}
+		if (!$this->user->hasPermission('modify', self::ROUTE) || !$this->user->hasPermission('modify', 'catalog/category')
+			|| !$this->user->hasPermission('access', 'catalog/category') || ($filter !== 'map_show' && ($post['ocn_risk_ack'] ?? '') !== '1')
+			|| !is_string($post['ticket'] ?? '') || !is_string($post['category'] ?? '')) throw new \InvalidArgumentException();
+		$this->load->model('extension/ocn_seo/other/category_map');
+		$data = $this->model_extension_ocn_seo_other_category_map->run($filter, $store, $language, (int)($post['category'] ?? 0), $post['ticket'] ?? '');
+		$data['message'] = $this->language->get('audit_map_' . $data['state']);
+		if ($data['state'] === 'waiting') $data['edit'] = $this->url->link('catalog/category.form', "user_token=$token&category_id={$data['category']}", true);
+		return $data;
+	}
+
 	private function pageAudit(string $mode, int $store): array {
 		$url = $this->request->post['url'] ?? '';
 		$markup = $this->request->post['markup'] ?? '';

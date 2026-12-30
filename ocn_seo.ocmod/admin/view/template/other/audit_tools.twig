@@ -1,0 +1,41 @@
+<h5>{{ consent ? audit_consent_title : audit_map_title }} · {{ language_name|escape }}{% if category %} · #{{ category }}{% endif %}</h5>
+{% if consent %}
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle">
+      <thead><tr><th>{{ audit_object }}</th><th>{{ audit_issue }}</th><th>{{ audit_edit }}</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td>{{ row.label|escape }} #{{ row.id }}</td>
+            <td>{{ row.status|escape }}</td>
+            <td>
+              {% if row.edit %}<a href="{{ row.edit|escape }}" target="_blank" rel="noopener noreferrer">{{ audit_edit }}</a>{% endif %}
+              {% if row.translate %} · <a href="{{ row.translate|escape }}" target="_blank" rel="noopener noreferrer">OCN Translate</a>{% endif %}
+            </td>
+          </tr>
+        {% else %}<tr><td colspan="3">{{ audit_not_set }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="alert alert-info">{{ message|escape }}{% if state == 'undone' %} {{ skipped }}{% endif %}
+    {% if edit %}<a href="{{ edit|escape }}" target="_blank" rel="noopener noreferrer">{{ audit_edit }}</a>{% endif %}
+  </div>
+  {% if rows %}
+    <ul class="list-group mb-2">
+      {% for row in rows %}
+        <li class="list-group-item text-break">#{{ row.id }} · {{ row.from|escape }} → {{ row.to|escape }}
+          {% if not row.valid %}<strong class="text-danger">{{ audit_map_conflict }}</strong>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% if state == 'preview' and not blocked %}
+    <button type="button" data-audit-filter="map_apply" data-ticket="{{ ticket|escape }}" data-risk="{{ audit_map_risk|escape }}" class="btn btn-primary">{{ audit_map_apply }}</button>
+  {% elseif state == 'applied' %}
+    <button type="button" data-audit-filter="map_undo" data-ticket="{{ ticket|escape }}" data-risk="{{ audit_map_risk|escape }}" class="btn btn-outline-danger">{{ audit_map_undo }}</button>
+  {% endif %}
+  {% if ticket %}
+    <button type="button" data-audit-filter="map_cancel" data-ticket="{{ ticket|escape }}" data-risk="{{ audit_map_risk|escape }}" class="btn btn-outline-secondary">{{ audit_map_cancel }}</button>
+  {% endif %}
+{% endif %}
