@@ -756,8 +756,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 			$language = (int)$post['language_id'];
 			$this->load->model('setting/store');
 			$this->load->model('localisation/language');
-			$lang = $this->model_localisation_language->getLanguage($language);
-			if (($store && !$this->model_setting_store->getStore($store)) || !$lang || ($filter !== 'consent' && empty($lang['status']))) {
+			if (($store && !$this->model_setting_store->getStore($store)) || empty($this->model_localisation_language->getLanguage($language)['status'])) {
 				throw new \RuntimeException('error_meta_filter');
 			}
 			$this->load->model('extension/ocn_seo/other/meta_batch');
@@ -835,7 +834,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 		}
 	}
 
-	/** Explicit, read-only scan. Opening the settings page never scans the catalogue. */
+	/** Explicit diagnostics and category map actions. Opening settings never scans the catalogue. */
 	public function audit(): void {
 		$this->load->language('extension/ocn_seo/other/audit');
 		$this->response->addHeader('Content-Type: application/json');
@@ -862,7 +861,8 @@ class Seo extends \Opencart\System\Engine\Controller {
 			$offset = ($page - 1) * $limit;
 			$this->load->model('setting/store');
 			$this->load->model('localisation/language');
-			if (($store && !$this->model_setting_store->getStore($store)) || empty($this->model_localisation_language->getLanguage($language)['status'])) {
+			$lang = $this->model_localisation_language->getLanguage($language);
+			if (($store && !$this->model_setting_store->getStore($store)) || !$lang || ($filter !== 'consent' && empty($lang['status']))) {
 				throw new \InvalidArgumentException();
 			}
 			if (in_array($filter, ['page_markup', 'redirect_trace'], true)) {
