@@ -15,6 +15,13 @@ use Opencart\Extension\OcnSeo\System\Library\Redirect as Table;
  * @package Opencart\Admin\Controller\Extension\OcnSeo\Event
  */
 class Redirect extends \Opencart\System\Engine\Controller {
+	private function canModify(): bool {
+		$token = $this->session->data['user_token'] ?? '';
+		return $token && ($this->request->get['user_token'] ?? '') === $token
+			&& ($this->request->server['REQUEST_METHOD'] ?? '') === 'POST'
+			&& $this->user->hasPermission('modify', 'extension/ocn_seo/other/seo');
+	}
+
 	/**
 	 * Rows of the list with pagination.
 	 *
@@ -82,17 +89,16 @@ class Redirect extends \Opencart\System\Engine\Controller {
 
 		$json = [];
 
-		if (!$this->user->hasPermission('modify', 'extension/ocn_seo/other/seo')) {
+		if (!$this->canModify()) {
 			$json['error']['warning'] = $this->language->get('error_permission');
 		}
-
-		$this->load->model('extension/ocn_seo/other/redirect');
 
 		$redirect_id = (int)($this->request->post['redirect_id'] ?? 0);
 
 		$redirect = $this->getRedirect((string)($this->request->post['from_url'] ?? ''), (string)($this->request->post['to_url'] ?? ''), (int)($this->request->post['code'] ?? 301), !empty($this->request->post['status']));
 
 		if (!$json) {
+			$this->load->model('extension/ocn_seo/other/redirect');
 			if (isset($redirect['error'])) {
 				$json['error'][$redirect['field']] = $redirect['error'];
 			} else {
@@ -132,7 +138,7 @@ class Redirect extends \Opencart\System\Engine\Controller {
 
 		$json = [];
 
-		if (!$this->user->hasPermission('modify', 'extension/ocn_seo/other/seo')) {
+		if (!$this->canModify()) {
 			$json['error'] = $this->language->get('error_permission');
 		} elseif (($this->request->post['ocn_risk_ack'] ?? '') !== '1') {
 			$json['error'] = $this->language->get('error_generator_risk');
@@ -163,7 +169,7 @@ class Redirect extends \Opencart\System\Engine\Controller {
 
 		$json = [];
 
-		if (!$this->user->hasPermission('modify', 'extension/ocn_seo/other/seo')) {
+		if (!$this->canModify()) {
 			$json['error'] = $this->language->get('error_permission');
 		} elseif (($this->request->post['ocn_risk_ack'] ?? '') !== '1') {
 			$json['error'] = $this->language->get('error_generator_risk');
@@ -276,17 +282,17 @@ class Redirect extends \Opencart\System\Engine\Controller {
 		$page = max(1, (int)($this->request->get['page'] ?? 1));
 		$limit = (int)$this->config->get('config_pagination_admin') ?: 10;
 
-		$base = (string)(parse_url(HTTP_CATALOG, PHP_URL_PATH) ?: '/');
-
 		$data['not_founds'] = [];
 
 		foreach ($this->model_extension_ocn_seo_other_redirect->getNotFounds(['filter' => $filter, 'sort' => $sort, 'start' => ($page - 1) * $limit, 'limit' => $limit]) as $result) {
-			$referer = (string)$result['referer'];
+			$referer = Table::refererOrigin((string)$result['referer']);
+			[$path, $query] = array_pad(explode('?', (string)$result['url'], 2), 2, '');
+			$href = rtrim(HTTP_CATALOG, '/') . '/' . implode('/', array_map('rawurlencode', explode('/', ltrim($path, '/'))));
 
 			$data['not_founds'][] = [
 				'not_found_id' => (int)$result['not_found_id'],
 				'url'          => htmlspecialchars((string)$result['url'], ENT_QUOTES, 'UTF-8'),
-				'href'         => htmlspecialchars(rtrim(HTTP_CATALOG, '/') . '/' . ltrim(implode('/', array_map('rawurlencode', explode('/', ltrim((string)$result['url'], '/')))), '/'), ENT_QUOTES, 'UTF-8'),
+				'href'         => htmlspecialchars($href . ($query !== '' ? '?' . $query : ''), ENT_QUOTES, 'UTF-8'),
 				'hits'         => (int)$result['hits'],
 				'referer'      => htmlspecialchars($referer, ENT_QUOTES, 'UTF-8'),
 				'referer_text' => htmlspecialchars(mb_strlen($referer) > 60 ? mb_substr($referer, 0, 57) . '…' : $referer, ENT_QUOTES, 'UTF-8'),
@@ -329,7 +335,7 @@ class Redirect extends \Opencart\System\Engine\Controller {
 
 		$json = [];
 
-		if (!$this->user->hasPermission('modify', 'extension/ocn_seo/other/seo')) {
+		if (!$this->canModify()) {
 			$json['error'] = $this->language->get('error_permission');
 		} elseif (($this->request->post['ocn_risk_ack'] ?? '') !== '1') {
 			$json['error'] = $this->language->get('error_generator_risk');

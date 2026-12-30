@@ -17,7 +17,7 @@ use Opencart\Extension\OcnSeo\System\Library\Redirect as Table;
  */
 class History extends \Opencart\System\Engine\Controller {
 	/**
-	 * @var array<string, string> keywords before the save by store:language:key:item
+	 * @var array<string, array<string, mixed>> keywords before the save by store:language:key:item
 	 */
 	private static array $before = [];
 
@@ -37,7 +37,7 @@ class History extends \Opencart\System\Engine\Controller {
 		$item = $this->getItem($route);
 
 		if ($item) {
-			self::$before = $this->getKeywords($item['key'], $item['value']);
+			self::$before = $this->snapshot($item);
 		}
 	}
 
@@ -65,7 +65,10 @@ class History extends \Opencart\System\Engine\Controller {
 			return;
 		}
 
-		$after = $this->getKeywords($item['key'], $item['value']);
+		$after = $this->snapshot($item);
+		if (isset($item['seo_url_id']) && !$after) {
+			return;
+		}
 
 		// A keyword in use again is no longer an old one.
 		foreach ($after as $row) {
@@ -75,7 +78,7 @@ class History extends \Opencart\System\Engine\Controller {
 		foreach (self::$before as $index => $row) {
 			$keyword = $after[$index]['keyword'] ?? '';
 
-			if ($keyword !== $row['keyword']) {
+			if ($keyword !== $row['keyword'] && (!isset($item['seo_url_id']) || isset($after[$index]))) {
 				Table::remember($this->db, (int)$row['store_id'], (int)$row['language_id'], $row['key'], $row['value'], $row['keyword']);
 			}
 		}
@@ -127,6 +130,16 @@ class History extends \Opencart\System\Engine\Controller {
 			return [];
 		}
 
+		if ($route === 'design/seo_url.save') {
+			$id = (int)($this->request->post['seo_url_id'] ?? 0);
+			if (!$id || !$this->user->hasPermission('modify', 'design/seo_url')) {
+				return [];
+			}
+
+			Table::install($this->db, $this->cache);
+			return ['seo_url_id' => $id];
+		}
+
 		$entity = $this->getEntity((string)preg_replace('/\.save$/', '', $route));
 
 		if (!$entity) {
@@ -148,6 +161,23 @@ class History extends \Opencart\System\Engine\Controller {
 		}
 
 		return ['key' => $entity['key'], 'value' => (string)$item_id, 'id' => (string)$item_id];
+	}
+
+	/** Capture an entity's keywords or the single row edited by Design → SEO URL. */
+	private function snapshot(array $item): array {
+		if (!isset($item['seo_url_id'])) {
+			return $this->getKeywords($item['key'], $item['value']);
+		}
+
+		$this->load->model('design/seo_url');
+		$row = $this->model_design_seo_url->getSeoUrl($item['seo_url_id']);
+		if (!$row || !in_array($row['key'], ['path', 'product_id', 'manufacturer_id', 'information_id', 'article_id', 'topic_id'], true)) {
+			return [];
+		}
+
+		// A changed owner, store or language is a reassignment, not a URL rename.
+		$slot = implode(':', [$row['store_id'], $row['language_id'], $row['key'], $row['value']]);
+		return [$slot => $row];
 	}
 
 	/**

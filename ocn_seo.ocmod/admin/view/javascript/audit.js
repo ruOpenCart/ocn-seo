@@ -135,7 +135,12 @@
       store_id: store.value, language_id: lang.value,
       filter: button.dataset.auditFilter, page: button.dataset.page || '1'
     });
-    const controls = tab.querySelectorAll('button:enabled:not(#meta-batch *), select:enabled:not(#meta-batch *)');
+    const mode = button.dataset.auditFilter;
+    if (mode === 'page_markup' || mode === 'redirect_trace') {
+      body.set('url', tab.querySelector('#audit-page-url').value.trim());
+      if (mode === 'page_markup') body.set('markup', tab.querySelector('#audit-page-markup').value);
+    }
+    const controls = tab.querySelectorAll('button:enabled:not(#meta-batch *), select:enabled:not(#meta-batch *), #audit-page-url, #audit-page-markup');
     controls.forEach(el => el.disabled = true);
     progress.hidden = false;
     try {

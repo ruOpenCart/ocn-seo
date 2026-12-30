@@ -1,0 +1,17 @@
+{% if checks %}
+  <dl class="mb-0">
+    {% for check in checks %}
+      <dt>{{ check.label|escape }}</dt>
+      <dd class="text-break">{{ check.status|escape }}{% if check.value %}<div class="small text-body-secondary" style="white-space: pre-line">{{ check.value|escape }}</div>{% endif %}</dd>
+    {% endfor %}
+  </dl>
+{% else %}
+  <p>{{ status|escape }}</p>
+  {% if steps %}
+    <ol class="mb-0">
+      {% for step in steps %}
+        <li class="text-break"><code>{{ step.from|escape }}</code> → <code>{{ step.to|escape }}</code> ({{ step.code }})</li>
+      {% endfor %}
+    </ol>
+  {% endif %}
+{% endif %}

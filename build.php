@@ -90,6 +90,8 @@ $requiredFiles = [
 	'admin/controller/event/redirect.php',
 	'admin/controller/other/seo.php',
 	'admin/model/other/generator.php',
+	'admin/model/other/page_audit.php',
+	'admin/view/template/other/page_audit.twig',
 	'admin/view/template/other/generator.twig',
 	'admin/view/javascript/generator.js',
 	'admin/view/javascript/keyword.js',

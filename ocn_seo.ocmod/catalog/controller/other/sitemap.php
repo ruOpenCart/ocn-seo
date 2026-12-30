@@ -24,15 +24,18 @@ class Sitemap extends \Opencart\System\Engine\Controller {
 	public function index(): void {
 		$types = $this->getPackageConfig()['ocn_seo_sitemap_types'];
 
-		$type = (string)($this->request->get['type'] ?? '');
-		$page = max(1, (int)($this->request->get['page'] ?? 1));
+		$type = $this->request->get['type'] ?? '';
+		$number = $this->request->get['page'] ?? '1';
 
-		if (!$this->config->get('other_seo_status') || !$this->config->get('other_seo_sitemap_status') || ($type !== '' && !isset($types[$type]))) {
+		if (!$this->config->get('other_seo_status') || !$this->config->get('other_seo_sitemap_status')
+			|| !is_string($type) || ($type !== '' && !isset($types[$type]))
+			|| (!is_string($number) && !is_int($number)) || !preg_match('/^[0-9]{1,9}$/D', (string)$number) || (int)$number < 1) {
 			$this->notFound();
 
 			return;
 		}
 
+		$page = (int)$number;
 		$file = DIR_CACHE . 'ocn_seo/sitemap.' . (int)$this->config->get('config_store_id') . '.' . ($type !== '' ? $type . '.' . $page : 'index') . '.xml';
 
 		$hours = (int)$this->config->get('other_seo_sitemap_cache');
@@ -110,6 +113,10 @@ class Sitemap extends \Opencart\System\Engine\Controller {
 		$languages = $this->model_localisation_language->getLanguages();
 
 		$per_part = $this->getPerPart();
+		$total = $this->model_extension_ocn_seo_other_sitemap->getTotal($type);
+		if ($page > (int)ceil($total / $per_part)) {
+			return '';
+		}
 
 		$images = $type == 'product' && $this->config->get('other_seo_sitemap_image');
 

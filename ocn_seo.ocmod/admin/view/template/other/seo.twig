@@ -283,6 +283,17 @@
               </div>
             </div>
             <div class="form-text mb-3">{{ audit_hint }}</div>
+            <details class="border rounded p-3 mb-3">
+              <summary>{{ audit_page_title }}</summary>
+              <p class="form-text mt-2">{{ audit_page_help }}</p>
+              <label for="audit-page-url" class="form-label">{{ audit_page_url }}</label>
+              <input id="audit-page-url" type="text" class="form-control mb-2" maxlength="4096">
+              <label for="audit-page-markup" class="form-label">{{ audit_page_markup }}</label>
+              <textarea id="audit-page-markup" class="form-control mb-2" rows="4" spellcheck="false"></textarea>
+              <button type="button" class="btn btn-outline-primary mb-2" data-audit-filter="page_markup">{{ audit_page_check }}</button>
+              <button type="button" class="btn btn-outline-primary mb-2" data-audit-filter="redirect_trace">{{ audit_page_trace }}</button>
+              <p class="form-text mb-0">{{ audit_page_trace_help }}</p>
+            </details>
             {% if can_modify %}
               <details id="meta-batch" data-risk-meta="{{ risk_meta|escape('html_attr') }}" class="border rounded p-3 mb-3" data-endpoint="{{ meta_url|replace({'&amp;':'&'})|escape('html_attr') }}" data-confirm="{{ meta_confirm|escape('html_attr') }}" data-error="{{ error_meta_database|escape('html_attr') }}">
                 <summary class="fw-semibold text-primary">{{ meta_open }}</summary>

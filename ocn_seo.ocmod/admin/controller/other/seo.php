@@ -291,7 +291,11 @@ class Seo extends \Opencart\System\Engine\Controller {
 	 * @return void
 	 */
 	public function redirect(): void {
-		$action = (string)($this->request->get['action'] ?? 'list');
+		$action = $this->request->get['action'] ?? 'list';
+		$token = $this->session->data['user_token'] ?? '';
+		if (!$token || ($this->request->get['user_token'] ?? '') !== $token || !$this->user->hasPermission('access', self::ROUTE)) {
+			return;
+		}
 
 		if (in_array($action, ['list', 'save', 'delete', 'import', 'export', 'log', 'logDelete'], true)) {
 			$this->load->controller('extension/ocn_seo/event/redirect.' . $action);
@@ -835,7 +839,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$post = $this->request->post;
 		$json = ['error' => $this->language->get('audit_error')];
 		try {
-			$filters = ['', 'missing_url', 'missing_title', 'missing_description', 'missing_h1', 'duplicate_url', 'duplicate_title', 'duplicate_description', 'duplicate_h1', 'links'];
+			$filters = ['', 'missing_url', 'missing_title', 'missing_description', 'missing_h1', 'duplicate_url', 'duplicate_title', 'duplicate_description', 'duplicate_h1', 'links', 'page_markup', 'redirect_trace'];
 			$filter = $post['filter'] ?? '';
 			if (!$token || ($this->request->get['user_token'] ?? '') !== $token || ($this->request->server['REQUEST_METHOD'] ?? '') !== 'POST'
 				|| !$this->user->hasPermission('access', self::ROUTE) || !in_array($filter, $filters, true)) {
@@ -855,6 +859,10 @@ class Seo extends \Opencart\System\Engine\Controller {
 			$this->load->model('localisation/language');
 			if (($store && !$this->model_setting_store->getStore($store)) || empty($this->model_localisation_language->getLanguage($language)['status'])) {
 				throw new \InvalidArgumentException();
+			}
+			if (in_array($filter, ['page_markup', 'redirect_trace'], true)) {
+				$this->response->setOutput(json_encode($this->pageAudit($filter, $store), JSON_INVALID_UTF8_SUBSTITUTE));
+				return;
 			}
 			$links = $filter === 'links';
 			if ($links) {
@@ -894,5 +902,28 @@ class Seo extends \Opencart\System\Engine\Controller {
 			$this->log->write('OCN SEO audit failed: ' . get_class($e) . ' ' . basename($e->getFile()) . ':' . $e->getLine());
 		}
 		$this->response->setOutput(json_encode($json, JSON_INVALID_UTF8_SUBSTITUTE));
+	}
+	private function pageAudit(string $mode, int $store): array {
+		$url = $this->request->post['url'] ?? '';
+		$markup = $this->request->post['markup'] ?? '';
+		if (!is_string($url) || !is_string($markup)) {
+			throw new \InvalidArgumentException();
+		}
+		$url = htmlspecialchars_decode($url, ENT_COMPAT);
+		$this->load->model('extension/ocn_seo/other/page_audit');
+		$model = $this->model_extension_ocn_seo_other_page_audit;
+		if ($mode === 'page_markup') {
+			$data['checks'] = $model->markup($url, htmlspecialchars_decode($markup, ENT_COMPAT));
+			foreach ($data['checks'] as &$check) {
+				$check['label'] = $this->language->get('audit_page_' . $check['label']);
+				$check['status'] = $this->language->get('audit_page_' . $check['status']);
+			}
+			unset($check);
+		} else {
+			$root = $store ? (string)$this->model_setting_store->getStore($store)['url'] : HTTP_CATALOG;
+			$data = $model->redirects($url, $root);
+			$data['status'] = $this->language->get('audit_page_' . $data['status']);
+		}
+		return ['html' => $this->load->view('extension/ocn_seo/other/page_audit', $data)];
 	}
 }
