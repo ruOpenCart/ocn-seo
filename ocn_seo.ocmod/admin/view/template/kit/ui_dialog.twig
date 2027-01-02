@@ -1,0 +1,18 @@
+<dialog id="{{ id|e }}" class="ocn-ui-dialog"{% if size in ['full', 'mobile'] %} data-ocn-size="{{ size|e }}"{% endif %} aria-labelledby="{{ id|e }}-title">
+  <header class="ocn-ui-actions">
+    <h2 class="ocn-ui-leading" id="{{ id|e }}-title" tabindex="-1">{{ title|e }}{% if context_label %}<small class="d-block text-body-secondary">{{ context_label|e }}</small>{% endif %}</h2>
+    <button type="button" class="ocn-ui-x" data-ocn-dismiss aria-label="{{ close_label|e }}" title="{{ close_label|e }}">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M3 3l10 10M13 3L3 13"/></svg>
+    </button>
+  </header>
+  <div class="ocn-ui-body" tabindex="0">
+    {% if body %}{{ body }}{% else %}<div data-ocn-message>{{ message|e }}</div>{% endif %}
+    <div role="alert" class="text-danger" data-ocn-error></div>
+    {% if acknowledge %}<label class="mt-3"><input type="checkbox" data-ocn-agree> {{ acknowledge|e }}</label>{% endif %}
+  </div>
+  <footer class="ocn-ui-actions">
+    <button type="button" data-ocn-dismiss class="btn btn-outline-secondary"{% if confirm or actions %} autofocus{% endif %}>{{ (cancel_label ?: close_label)|e }}</button>
+    {{ actions }}
+    {% if confirm and acknowledge %}<button type="button" class="btn btn-danger" data-ocn-confirm disabled>{{ confirm|e }}</button>{% endif %}
+  </footer>
+</dialog>

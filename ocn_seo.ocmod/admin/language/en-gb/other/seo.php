@@ -172,3 +172,8 @@ $_['error_redirect_to']    = 'Enter the new address: a store path or URL, withou
 $_['error_redirect_loop']  = 'The new address is the old one.';
 $_['error_redirect_exists'] = 'This old address already has a redirect.';
 $_['error_import_empty']   = 'Paste the lines to import.';
+
+$_['button_seo_close'] = 'Close';
+$_['button_seo_storefront'] = 'Open storefront';
+$_['button_seo_save_close'] = 'Save and close';
+$_['text_seo_status_save'] = 'Takes effect after saving.';

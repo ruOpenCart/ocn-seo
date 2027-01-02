@@ -1,28 +1,9 @@
-{{ header }}{{ column_left }}
-<div id="content">
-  {{ ocn_notice }}
-  <div class="page-header">
-    <div class="container-fluid">
-      <div class="float-end">
-        {% if can_modify %}
-          <button type="button" class="btn btn-light" data-settings-reset data-confirm="{{ text_settings_reset|escape('html_attr') }}"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> {{ button_settings_reset }}</button>
-          <button type="submit" form="form-seo" data-bs-toggle="tooltip" title="{{ button_save }}" class="btn btn-primary"><i class="fa-solid fa-save"></i></button>
-        {% endif %}
-        <a href="{{ back }}" data-bs-toggle="tooltip" title="{{ button_back }}" class="btn btn-light"><i class="fa-solid fa-reply"></i></a></div>
-      <h1>{{ heading_title }}</h1>
-      <ol class="breadcrumb">
-        {% for breadcrumb in breadcrumbs %}
-          <li class="breadcrumb-item"><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>
-        {% endfor %}
-      </ol>
-    </div>
-  </div>
-  <div class="container-fluid">
     {% if not seo_url %}
       <div class="alert alert-warning"><i class="fa-solid fa-circle-exclamation"></i> {{ text_seo_url_off|format(setting) }}</div>
     {% endif %}
-    <div class="card">
+    <div class="card" id="ocn-seo-settings">
       <div class="card-header"><i class="fa-solid fa-pencil"></i> {{ text_edit }}</div>
+      <div class="card-header">{{ card_actions }}</div>
       <div class="card-body">
         <ul class="nav nav-tabs">
           <li class="nav-item"><a href="#tab-general" data-bs-toggle="tab" class="nav-link active">{{ text_general }}</a></li>
@@ -41,17 +22,9 @@
           <li class="nav-item"><a href="#tab-version" id="link-version" data-bs-toggle="tab" class="nav-link">{{ tab_version }}</a></li>
         </ul>
         <form id="form-seo" data-risk-replace="{{ risk_replace|escape('html_attr') }}" action="{{ save }}" method="post" data-oc-toggle="ajax">
+        <input type="hidden" name="intent" value="save" data-seo-save-intent/>
         <div class="tab-content">
           <div id="tab-general" class="tab-pane active">
-              <div class="row mb-3">
-                <label for="input-status" class="col-sm-2 col-form-label">{{ entry_status }}</label>
-                <div class="col-sm-10">
-                  <div class="form-check form-switch form-switch-lg">
-                    <input type="hidden" name="other_seo_status" value="0"/>
-                    <input type="checkbox" name="other_seo_status" value="1" id="input-status" class="form-check-input"{% if other_seo_status %} checked{% endif %}/>
-                  </div>
-                </div>
-              </div>
               <div class="row mb-3">
                 <label for="input-autofill" class="col-sm-2 col-form-label">{{ entry_autofill }}</label>
                 <div class="col-sm-10">
@@ -380,8 +353,8 @@
             <div id="audit-results" aria-live="polite"></div>
           </div>
           <div id="tab-generate" class="tab-pane">
-            {% if can_modify and generator_panel %}
-              {{ generator_panel }}
+            {% if can_modify %}
+              <button type="button" class="btn btn-primary" data-ocn-open="seo-generator-dialog" aria-haspopup="dialog">{{ gen_title|e }}</button>
               <hr class="my-4"/>
               <h3>{{ gen_legacy|escape }}</h3>
             {% endif %}
@@ -541,8 +514,6 @@
         </form>
       </div>
     </div>
-  </div>
-</div>
 <textarea id="robots-default" class="d-none">{{ robots_default }}</textarea>
 <script src="../extension/ocn_seo/admin/view/javascript/audit.js?v={{ audit_revision }}" defer></script>
 <script type="text/javascript"><!--
@@ -901,6 +872,10 @@ $('#button-generate').on('click', function() {
 <script>
 (() => {
     const form = document.getElementById('form-seo');
+    // OpenCart serializes the form without the submit button.
+    form.addEventListener('submit', event => {
+        form.querySelector('[data-seo-save-intent]').value = event.submitter?.value === 'save_close' ? 'save_close' : 'save';
+    });
     const history = form.querySelector('[data-settings-history]');
     const panels = [history, form.querySelector('[data-settings-backups]')];
     // Bootstrap uses .active. Kit observes hidden and fetches the active tab on demand.
@@ -920,4 +895,3 @@ $('#button-generate').on('click', function() {
 })();
 </script>
 {% endif %}
-{{ footer }}

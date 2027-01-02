@@ -1,0 +1,4 @@
+{% if can_modify %}
+  <button type="button" class="btn btn-light" data-settings-reset data-confirm="{{ text_settings_reset|e('html_attr') }}"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> {{ button_settings_reset|e }}</button>
+{% endif %}
+<a href="{{ storefront|e }}" class="btn btn-light" target="_blank" rel="noopener noreferrer">{{ button_seo_storefront|e }}</a>

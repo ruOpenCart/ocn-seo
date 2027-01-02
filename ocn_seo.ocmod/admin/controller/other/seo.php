@@ -36,11 +36,12 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$this->load->language('extension/ocn_seo/kit/settings_history');
 
 		$data['can_modify'] = $this->user->hasPermission('modify', self::ROUTE);
+		$view = DIR_EXTENSION . 'ocn_seo/admin/view/';
+		$this->document->addStyle('../extension/ocn_seo/admin/view/stylesheet/seo_settings.css?v=' . filemtime($view . 'stylesheet/seo_settings.css'));
 
 		if ($data['can_modify']) {
 			$this->load->model('extension/ocn_seo/kit/setup');
 			$this->model_extension_ocn_seo_kit_setup->ensure(self::SETUP);
-			$view = DIR_EXTENSION . 'ocn_seo/admin/view/';
 			$data['settings_history_url'] = $this->url->link(self::ROUTE . '.settingsHistory', 'user_token=' . $this->session->data['user_token']);
 			$data['settings_history_revision'] = filemtime($view . 'javascript/kit/settings-history.js');
 			$this->document->addStyle('../extension/ocn_seo/admin/view/stylesheet/kit/settings-history.css?v=' . filemtime($view . 'stylesheet/kit/settings-history.css'));
@@ -51,25 +52,16 @@ class Seo extends \Opencart\System\Engine\Controller {
 
 		$this->document->setTitle($this->language->get('heading_title'));
 
-		$data['breadcrumbs'] = [];
-
-		$data['breadcrumbs'][] = [
-			'text' => $this->language->get('text_home'),
-			'href' => $this->url->link('common/dashboard', 'user_token=' . $this->session->data['user_token'])
+		$kit = 'extension/ocn_seo/kit/';
+		$token = 'user_token=' . $this->session->data['user_token'];
+		$data['back'] = $this->url->link('marketplace/extension', $token . '&type=other', true);
+		$data['parents'] = [
+			['text' => $this->language->get('text_home'), 'href' => $this->url->link('common/dashboard', $token, true)],
+			['text' => $this->language->get('text_extension'), 'href' => $data['back']]
 		];
-
-		$data['breadcrumbs'][] = [
-			'text' => $this->language->get('text_extension'),
-			'href' => $this->url->link('marketplace/extension', 'user_token=' . $this->session->data['user_token'] . '&type=other')
-		];
-
-		$data['breadcrumbs'][] = [
-			'text' => $this->language->get('heading_title'),
-			'href' => $this->url->link('extension/ocn_seo/other/seo', 'user_token=' . $this->session->data['user_token'])
-		];
-
-		$data['save'] = $this->url->link('extension/ocn_seo/other/seo.save', 'user_token=' . $this->session->data['user_token']);
-		$data['back'] = $this->url->link('marketplace/extension', 'user_token=' . $this->session->data['user_token'] . '&type=other');
+		$data['text_back'] = $this->language->get('button_back');
+		$data['save'] = $this->url->link(self::ROUTE . '.save', $token);
+		$data['storefront'] = HTTP_CATALOG;
 		$data['missing'] = $this->url->link('extension/ocn_seo/other/seo.missing', 'user_token=' . $this->session->data['user_token']);
 		$data['generate'] = $this->url->link('extension/ocn_seo/other/seo.generate', 'user_token=' . $this->session->data['user_token']);
 		$data['clear'] = $this->url->link('extension/ocn_seo/other/seo.clear', 'user_token=' . $this->session->data['user_token']);
@@ -178,7 +170,7 @@ class Seo extends \Opencart\System\Engine\Controller {
 			$this->load->language('extension/ocn_seo/other/generator');
 			$this->load->model('localisation/language');
 			$this->load->model('catalog/category');
-			$data['generator_panel'] = $this->load->view('extension/ocn_seo/other/generator', [
+			$generator = $this->load->view('extension/ocn_seo/other/generator', [
 				'generator_url' => $this->url->link(self::ROUTE . '.generator', 'user_token=' . $this->session->data['user_token']),
 				'generator_stores' => array_merge([['store_id' => 0, 'name' => $this->config->get('config_name')]], $this->model_setting_store->getStores()),
 				'generator_languages' => $this->model_localisation_language->getLanguages(),
@@ -187,6 +179,13 @@ class Seo extends \Opencart\System\Engine\Controller {
 				'generator_history' => $this->config->get('other_seo_status') && $this->config->get('other_seo_url_history'),
 				'generator_revision' => max(filemtime($view . 'javascript/generator.js'), filemtime($view . 'stylesheet/generator.css'))
 			]);
+			$data['dialogs'] = $this->load->view($kit . 'ui_dialog', [
+				'id' => 'seo-generator-dialog',
+				'size' => 'full',
+				'title' => $this->language->get('gen_title'),
+				'close_label' => $this->language->get('button_seo_close'),
+				'body' => $generator
+			]);
 		}
 		$data['redirect_list'] = $this->load->controller('extension/ocn_seo/event/redirect.getList');
 		$data['other_seo_redirect'] = $this->config->get('other_seo_redirect');
@@ -194,12 +193,26 @@ class Seo extends \Opencart\System\Engine\Controller {
 		$data['other_seo_not_found'] = $this->config->get('other_seo_not_found');
 		$data['other_seo_url_history'] = $this->config->get('other_seo_url_history');
 
-		$data['ocn_notice'] = (require DIR_EXTENSION . 'ocn_seo/system/library/kit/notice.php')((string)$this->config->get('config_language_admin'));
+		$render_notice = require DIR_EXTENSION . 'ocn_seo/system/library/kit/notice.php';
+		$data['ocn_notice'] = $render_notice((string)$this->config->get('config_language_admin'), $this->registry, self::ROUTE);
 		$data['header'] = $this->load->controller('common/header');
 		$data['column_left'] = $this->load->controller('common/column_left');
 		$data['footer'] = $this->load->controller('common/footer');
 
-		$this->response->setOutput($this->load->view('extension/ocn_seo/other/seo', $data));
+		$data['card_actions'] = $this->load->view($kit . 'ui_actions', [
+			'form' => 'form-seo',
+			'leading' => $this->load->view('extension/ocn_seo/other/seo_status', $data),
+			'actions' => $this->load->view('extension/ocn_seo/other/seo_actions', $data),
+			'save' => $data['can_modify'] ? $this->language->get('button_save') : '',
+			'save_close' => $data['can_modify'] ? $this->language->get('button_seo_save_close') : ''
+		]);
+		$data['panel'] = $this->load->view('extension/ocn_seo/other/seo', $data);
+		$this->response->setOutput($this->load->view($kit . 'ui_page', $data));
+	}
+
+	public function noticePreference(): void {
+		require_once DIR_EXTENSION . 'ocn_seo/system/library/kit/notice_preference.php';
+		\Opencart\System\Library\Extension\OcnSeo\Kit\NoticePreference::respond($this->registry, self::ROUTE);
 	}
 
 	/**
@@ -266,6 +279,9 @@ class Seo extends \Opencart\System\Engine\Controller {
 			$this->clearSitemap();
 
 			$json['success'] = $this->language->get('text_success');
+			if (($this->request->post['intent'] ?? '') === 'save_close') {
+				$json['redirect'] = $this->url->link('marketplace/extension', 'user_token=' . $this->session->data['user_token'] . '&type=other', true);
+			}
 		}
 
 		$this->response->addHeader('Content-Type: application/json');

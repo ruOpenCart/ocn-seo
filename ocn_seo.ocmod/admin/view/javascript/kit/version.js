@@ -4,7 +4,8 @@
   // OCN kit: release check and in-place update on the package's "Version" tab.
   for (const root of document.querySelectorAll('[data-ocn-version]')) {
     const check = root.querySelector('[data-ocn-version-check]')
-    if (!check) continue
+    if (!check || root.dataset.ocnBound) continue
+    root.dataset.ocnBound = '1'
     const message = root.querySelector('[data-ocn-version-message]')
     const list = root.querySelector('[data-ocn-version-list]')
     const text = root.dataset
@@ -81,27 +82,47 @@
       }
     })
 
-    list.addEventListener('click', async event => {
+    const dialog = root.querySelector('dialog.ocn-ui-dialog')
+    let pending
+    list.addEventListener('click', event => {
       const button = event.target.closest('button[data-version]')
-      if (!button || busy) return
+      if (!button || busy || !dialog || dialog.open) return
       const prompt = button.dataset.downgrade ? text.confirmDowngrade : text.confirm
       if (!text.risk || !prompt) return notify(text.failure, 'danger')
-      if (!window.confirm(prompt.replace('%s', button.dataset.version) + '\n\n' + text.risk)) return
+      dialog.querySelector('[data-ocn-error]').textContent = ''
+      pending = {version: button.dataset.version, downgrade: button.dataset.downgrade}
+      dialog.querySelector('[data-ocn-message]').textContent = prompt.replace('%s', pending.version) + '\n\n' + text.risk
+      if (!document[Symbol.for('ocn.kit.ui.1')]?.show(dialog, button)) notify(text.failure, 'danger')
+    })
+    dialog?.addEventListener('ocn:dismiss', event => {
+      if (busy) event.preventDefault()
+    })
+    dialog?.addEventListener('ocn:confirm', async () => {
+      if (busy || !pending || !dialog.open || !dialog.querySelector('[data-ocn-agree]').checked) return
+      const selection = pending
+      const confirm = dialog.querySelector('[data-ocn-confirm]')
+      confirm.disabled = true
       busy = true
-      root.inert = true
+      dialog.inert = true
       notify(text.installing)
       try {
         const body = new FormData()
         body.set('action', 'apply')
         body.set('ocn_risk_ack', '1')
-        body.set('version', button.dataset.version)
-        body.set('downgrade', button.dataset.downgrade)
+        body.set('version', selection.version)
+        body.set('downgrade', selection.downgrade)
         const data = await request(body)
+        pending = null
+        dialog.close('apply')
+        root.inert = true
         notify(data.success || text.installed, 'success')
         setTimeout(() => location.reload(), 1200)
       } catch (error) {
         notify(error.message || text.failure, 'danger')
-        root.inert = false
+        dialog.inert = false
+        dialog.querySelector('[data-ocn-error]').textContent = error.message || text.failure
+        dialog.querySelector('[data-ocn-agree]').checked = false
+        dialog.querySelector('[data-ocn-dismiss]').focus()
         busy = false
       }
     })

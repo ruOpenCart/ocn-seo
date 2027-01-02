@@ -23,6 +23,9 @@ class Version extends \Opencart\System\Engine\Model {
 		$prefix = 'ocn_seo_version_';
 		$this->load->language('extension/ocn_seo/kit/version', rtrim($prefix, '_'));
 		$data = [];
+		$data['notice_archive'] = (require DIR_EXTENSION . 'ocn_seo/system/library/kit/notice.php')(
+			(string)$this->config->get('config_language_admin'), null, '', true
+		);
 
 		foreach ($this->language->all() as $key => $value) {
 			if (str_starts_with($key, $prefix)) {
@@ -59,7 +62,19 @@ class Version extends \Opencart\System\Engine\Model {
 		$data['module_help'] = $package->code() === 'ocn_backup' ? $data['help_backup'] : sprintf($data['help_module'], $data['name']);
 		$data['revision'] = (int)@filemtime(DIR_EXTENSION . 'ocn_seo/admin/view/javascript/kit/version.js');
 
-		return $this->load->view('extension/ocn_seo/kit/version', $data);
+		if ($data['release']) {
+			$data['check_actions'] = $this->load->view('extension/ocn_seo/kit/ui_actions', [
+				'leading' => '<div role="status" data-ocn-version-status>' . htmlspecialchars($data['text_unchecked'], ENT_QUOTES, 'UTF-8') . '</div>',
+				'actions' => '<button type="button" class="btn btn-outline-primary btn-sm" data-ocn-version-check><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> ' . htmlspecialchars($data['button_check'], ENT_QUOTES, 'UTF-8') . '</button>'
+			]);
+			$data['update_dialog'] = $this->load->view('extension/ocn_seo/kit/ui_dialog', [
+				'id' => 'ocn_seo-update-' . bin2hex(random_bytes(5)),
+				'title' => $data['button_install'] . ' · ' . $data['name'],
+				'close_label' => $data['ui_close'], 'cancel_label' => $data['ui_cancel'],
+				'acknowledge' => $data['ui_agree'], 'confirm' => $data['ui_ok'] . ' · ' . $data['button_install']
+			]);
+		}
+		return $this->load->view('extension/ocn_seo/kit/ui_assets') . $this->load->view('extension/ocn_seo/kit/version', $data);
 	}
 
 	/** JSON endpoint: POST action=check lists releases, action=apply installs the chosen version. */

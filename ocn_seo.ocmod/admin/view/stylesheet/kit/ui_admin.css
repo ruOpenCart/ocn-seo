@@ -1,0 +1,70 @@
+/* The OpenCart shell can stay light when Bootstrap uses a dark palette. */
+#content.ocn-ui-page .page-header .breadcrumb {
+  background-color: var(--bs-body-bg, #fff);
+  color: var(--bs-body-color, #212529);
+  padding: .375rem .625rem;
+  border-radius: .375rem;
+  overflow-wrap: anywhere;
+  text-shadow: none;
+}
+#content.ocn-ui-page .page-header .breadcrumb :is(.breadcrumb-item, a) {
+  color: inherit;
+  text-shadow: none;
+}
+#content.ocn-ui-page .page-header .breadcrumb a {
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+#content.ocn-ui-page .page-header .breadcrumb a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.ocn-ui-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ocn-ui-leading { margin-inline-end: auto; }
+.ocn-ui-actions :is(h1,h2,.btn,th,.ocn-ui-body,.ocn-ui-actions span) { overflow-wrap: anywhere; min-width: 0; }
+.ocn-ui-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; white-space: normal; }
+.ocn-ui-actions .btn-sm { min-height: 32px; }
+.ocn-ui-actions .btn-outline-danger:not(:hover,:active) { color: var(--bs-danger-text-emphasis, inherit); }
+dialog.ocn-ui-dialog {
+  width: min(720px, calc(100% - 24px)); max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px); padding: 0; overflow: auto;
+  color: var(--bs-body-color, CanvasText); background: var(--bs-body-bg, Canvas);
+  border: 1px solid var(--bs-border-color, GrayText); border-radius: 12px;
+}
+dialog.ocn-ui-dialog[open] { display: flex; flex-direction: column; }
+dialog.ocn-ui-dialog::backdrop { background: rgb(0 0 0 / 48%); }
+dialog.ocn-ui-dialog > :is(header,footer) { flex: none; padding: 12px 16px; }
+dialog.ocn-ui-dialog > header { flex-wrap: nowrap; border-bottom: 1px solid var(--bs-border-color, GrayText); }
+dialog.ocn-ui-dialog > footer { border-top: 1px solid var(--bs-border-color, GrayText); }
+dialog.ocn-ui-dialog h2 { font-size: 1.25rem; margin: 0; color: inherit; }
+.ocn-ui-body { padding: 16px; overflow: auto; min-height: 5rem; white-space: normal; }
+dialog.ocn-ui-dialog [data-ocn-message] { overflow-wrap: anywhere; white-space: pre-wrap; }
+.ocn-ui-x { flex: 0 0 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; }
+.ocn-ui-x:hover { background: var(--bs-tertiary-bg, ButtonFace); }
+:is(.ocn-ui-actions,.ocn-ui-dialog) :focus-visible { outline: 3px solid var(--bs-primary-text-emphasis, Highlight); outline-offset: 2px; }
+@media (pointer: coarse), (max-width: 575px) {
+  .ocn-ui-actions .btn { min-height: 44px; }
+}
+@media (max-height: 420px) {
+  .ocn-ui-body { overflow: visible; flex: none; }
+}
+
+html:has(dialog.ocn-ui-dialog[open]) { overflow: hidden; }
+dialog.ocn-ui-dialog .ocn-ui-body { overscroll-behavior: contain; overflow-wrap: anywhere; }
+dialog.ocn-ui-dialog[data-ocn-size="full"] {
+  inset: 0; margin: 0; width: 100%; max-width: none; height: 100vh; height: 100dvh;
+  max-height: none; border: 0; border-radius: 0;
+}
+@media (max-width: 575px) {
+  dialog.ocn-ui-dialog[data-ocn-size="mobile"] {
+    inset: 0; margin: 0; width: 100%; max-width: none; height: 100vh; height: 100dvh;
+    max-height: none; border: 0; border-radius: 0;
+  }
+}
+dialog.ocn-ui-dialog[data-ocn-size] > header { padding-top: max(12px, env(safe-area-inset-top)); }
+dialog.ocn-ui-dialog[data-ocn-size] > footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+dialog.ocn-ui-dialog[data-ocn-size] > * {
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+dialog.ocn-ui-dialog[data-ocn-size] > .ocn-ui-body { flex: 1 1 auto; overflow: auto; min-height: 3rem; }

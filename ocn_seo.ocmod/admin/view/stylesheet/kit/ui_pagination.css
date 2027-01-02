@@ -1,0 +1,80 @@
+.ocn-ui-pagination,
+.ocn-ui-pagination-items,
+.ocn-ui-pagination-jump {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ocn-ui-pagination {
+  --ocn-pagination-surface: var(--bs-body-bg, Canvas);
+  --ocn-pagination-ink: var(--bs-primary-text-emphasis, CanvasText);
+  --ocn-pagination-hover: var(--bs-secondary-bg, ButtonFace);
+  justify-content: space-between;
+}
+.ocn-ui-pagination[hidden] {
+  display: none;
+}
+.ocn-ui-pagination-summary {
+  margin-block-end: .4rem;
+}
+.ocn-ui-pagination-items {
+  margin-block: 0;
+}
+.ocn-ui-pagination :is(.page-item, .ocn-ui-pagination-items, .ocn-ui-pagination-jump, label) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.ocn-ui-pagination .page-link {
+  --bs-pagination-color: var(--ocn-pagination-ink);
+  --bs-pagination-bg: var(--ocn-pagination-surface);
+  --bs-pagination-hover-color: var(--ocn-pagination-ink);
+  --bs-pagination-hover-bg: var(--ocn-pagination-hover);
+  --bs-pagination-focus-color: var(--ocn-pagination-ink);
+  --bs-pagination-focus-bg: var(--ocn-pagination-hover);
+  --bs-pagination-active-color: var(--ocn-pagination-surface);
+  --bs-pagination-active-bg: var(--ocn-pagination-ink);
+  --bs-pagination-active-border-color: var(--ocn-pagination-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ocn-ui-pagination .btn-outline-primary {
+  --bs-btn-color: var(--ocn-pagination-ink);
+  --bs-btn-border-color: var(--ocn-pagination-ink);
+  --bs-btn-hover-color: var(--ocn-pagination-surface);
+  --bs-btn-hover-bg: var(--ocn-pagination-ink);
+  --bs-btn-hover-border-color: var(--ocn-pagination-ink);
+  --bs-btn-active-color: var(--ocn-pagination-surface);
+  --bs-btn-active-bg: var(--ocn-pagination-ink);
+  --bs-btn-active-border-color: var(--ocn-pagination-ink);
+}
+.ocn-ui-pagination :is(.page-link, .btn, .form-control) {
+  min-inline-size: 36px;
+  min-block-size: 36px;
+}
+.ocn-ui-pagination-jump label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ocn-ui-pagination-jump input {
+  inline-size: min(5.5rem, 100%);
+}
+.ocn-ui-pagination-gap {
+  padding-inline: .25rem;
+}
+.ocn-ui-pagination :focus-visible {
+  outline: 2px solid var(--bs-primary-text-emphasis, Highlight);
+  outline-offset: 2px;
+}
+@media (any-pointer: coarse), (max-width: 575px) {
+  .ocn-ui-pagination :is(.page-link, .btn, .form-control) {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}

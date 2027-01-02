@@ -1,0 +1,13 @@
+<div class="ocn-ui-actions">
+  {% if leading %}<div class="ocn-ui-leading">{{ leading }}</div>{% endif %}
+  {% if toggle and form %}
+    <label class="form-check form-switch mb-0 ocn-ui-leading">
+      <input type="checkbox" role="switch" class="form-check-input" name="{{ toggle.name|e }}" form="{{ form|e }}" value="1"{% if toggle.checked %} checked{% endif %}{% if toggle.disabled %} disabled{% endif %}>
+      {{ toggle.label|e }}
+    </label>
+  {% endif %}
+  {{ actions }}
+  {% if form and save %}<button type="submit" class="btn btn-primary" form="{{ form|e }}" name="intent" value="save">{{ save|e }}</button>{% endif %}
+  {% if form and save_close %}<button type="submit" class="btn btn-outline-primary" form="{{ form|e }}" name="intent" value="save_close">{{ save_close|e }}</button>{% endif %}
+  {% if back and back_label %}<a class="btn btn-light" href="{{ back|e }}">{{ back_label|e }}</a>{% endif %}
+</div>

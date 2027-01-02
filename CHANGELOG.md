@@ -1,5 +1,19 @@
 # OCN: SEO
 
+## 1.3.1
+
+- Обновлён интерфейс настроек. Переключатель «Статус» перенесён в верхнюю панель. Добавлена команда «Сохранить и закрыть». Улучшены контраст вкладок и размер элементов для сенсорных экранов.
+- Предпросмотр массового изменения ЧПУ открывается в полноэкранном диалоге. Закрытие сохраняет черновик и возвращает фокус.
+- OCN Kit 0.5.1 добавляет персональное скрытие предупреждения и возврат показа из вкладки «Версия». Улучшена читаемость хлебных крошек.
+- Поддержаны прямые обновления с 1.3.0 и 1.1.0. Выпуск не добавляет миграций БД.
+
+### English
+
+- Moved the Status switch to the settings toolbar and added Save and close. Improved tab contrast and touch target sizes.
+- The bulk SEO URL preview opens in a full-screen dialog. Closing it preserves the draft and restores focus.
+- OCN Kit 0.5.1 stores warning visibility per staff account and restores it from the Version tab. Breadcrumbs are easier to read.
+- Direct upgrades from 1.3.0 and 1.1.0 are supported. This release adds no database migrations.
+
 ## 1.3.0
 
 - В диагностику добавлены ссылки OCN Menu Builder, локальные цепочки редиректов и отдельные ограниченные проверки HEAD.

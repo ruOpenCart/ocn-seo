@@ -1,11 +1,10 @@
 <link rel="stylesheet" href="../extension/ocn_seo/admin/view/stylesheet/generator.css?v={{ generator_revision|escape('html_attr') }}"/>
-<section id="ocn-seo-generator" aria-labelledby="gen-title"
+<section id="ocn-seo-generator" aria-labelledby="seo-generator-dialog-title"
          data-url="{{ generator_url|replace({'&amp;':'&'})|escape('html_attr') }}"
          data-scheme="{{ generator_scheme|escape('html_attr') }}" data-history="{{ generator_history ? '1' : '0' }}"
          {% for key in ['loading','saving','limit','error','unknown','none','unchanged','empty','same','dependent','old','new','product_hint','category_hint','review_all','review_selected','scope_all','scope_selected','applied'] %}
            data-{{ key|replace({'_':'-'}) }}="{{ _context['gen_' ~ key]|escape('html_attr') }}"
          {% endfor %}>
-  <h3 id="gen-title">{{ gen_title|escape }}</h3>
   <p>{{ gen_intro|escape }}</p>
   <div class="gen-scheme">
     <span>{{ gen_scheme|escape }} <strong data-gen="scheme">{{ generator_scheme|escape }}</strong></span>
@@ -53,7 +52,7 @@
       <span data-gen="selection">{{ gen_selected|escape }} <strong data-gen="count"></strong></span>
       <button type="button" class="btn btn-link" data-gen="clear">{{ gen_clear|escape }}</button>
     </div>
-    <table class="table align-middle" aria-labelledby="gen-title">
+    <table class="table align-middle" aria-labelledby="seo-generator-dialog-title">
       <thead><tr>
         <th data-gen="selectHead"><input type="checkbox" class="form-check-input" data-gen="all" aria-label="{{ gen_select_page|escape('html_attr') }}" title="{{ gen_select_page|escape('html_attr') }}"/></th>
         <th scope="col">{{ gen_item|escape }}</th>
@@ -67,7 +66,7 @@
       <span data-gen="page"></span>
       <button type="button" class="btn btn-light" data-gen="next">{{ gen_next|escape }}</button>
     </nav>
-    <div class="gen-actions">
+    <div class="gen-actions ocn-ui-actions">
       <button type="button" class="btn btn-primary" data-gen="review"></button>
       <button type="button" class="btn btn-light" data-gen="back" hidden>{{ gen_back|escape }}</button>
       <label class="gen-check" data-gen="consent" hidden><input type="checkbox" class="form-check-input" data-gen="confirm" autocomplete="off"/> {{ gen_consent|escape }}</label>

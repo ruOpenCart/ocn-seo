@@ -172,3 +172,8 @@ $_['error_redirect_to']    = 'Укажите новый адрес: путь в 
 $_['error_redirect_loop']  = 'Новый адрес совпадает со старым.';
 $_['error_redirect_exists'] = 'Для этого старого адреса редирект уже есть.';
 $_['error_import_empty']   = 'Вставьте строки для импорта.';
+
+$_['button_seo_close'] = 'Закрыть';
+$_['button_seo_storefront'] = 'Перейти в магазин';
+$_['button_seo_save_close'] = 'Сохранить и закрыть';
+$_['text_seo_status_save'] = 'Вступает в силу после сохранения.';

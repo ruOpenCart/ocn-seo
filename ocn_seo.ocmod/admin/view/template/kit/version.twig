@@ -55,8 +55,7 @@
               <td>
                 {% if key == 'module' %}
                   {% if release %}
-                    <div role="status" data-ocn-version-status>{{ text_unchecked }}</div>
-                    <button type="button" class="btn btn-outline-primary btn-sm mt-1" data-ocn-version-check><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> {{ button_check }}</button>
+                    {{ check_actions }}
                   {% else %}
                     {{ text_manual }}<small>{{ text_no_source }}</small>
                   {% endif %}
@@ -83,6 +82,7 @@
     </a>
   </nav>
   {% if release %}
+    {{ update_dialog }}
     <p class="form-text">{{ text_source|format('<a href="https://github.com/' ~ release.repository|e ~ '/releases" target="_blank" rel="noopener noreferrer">' ~ release.repository|e ~ '</a>')|raw }}</p>
     <div role="status" class="alert" data-ocn-version-message hidden></div>
     <table class="table table-bordered align-middle mt-3" data-ocn-version-list hidden>
@@ -90,5 +90,6 @@
       <tbody></tbody>
     </table>
   {% endif %}
+  {{ notice_archive|raw }}
 </div>
 <script src="../extension/ocn_seo/admin/view/javascript/kit/version.js?v={{ revision }}" defer></script>

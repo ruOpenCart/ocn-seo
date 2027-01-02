@@ -66,3 +66,7 @@ $_['error_source'] = 'This package has no release source.';
 $_['error_check'] = 'Could not get the release list. Try again later.';
 $_['error_install'] = 'Could not install the update. Files and settings were not changed, details are in the error log.';
 $_['error_stale'] = 'The release list has changed. Check for updates again.';
+$_['ui_close'] = 'Close';
+$_['ui_cancel'] = 'Cancel';
+$_['ui_agree'] = 'I tested this action on a test store, made an independent backup and understand the consequences.';
+$_['ui_ok'] = 'OK';

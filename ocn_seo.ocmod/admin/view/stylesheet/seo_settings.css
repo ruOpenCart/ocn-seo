@@ -1,0 +1,54 @@
+#ocn-seo-settings .seo-settings-status {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: 0;
+}
+#ocn-seo-settings .seo-settings-status .form-check-input {
+  float: none;
+  margin: 0;
+}
+#ocn-seo-settings > .card-body > .nav-tabs .nav-link {
+  color: var(--bs-body-color);
+  background: var(--bs-body-bg);
+}
+#ocn-seo-settings > .card-body > .nav-tabs .nav-link.active {
+  background: var(--bs-tertiary-bg);
+  box-shadow: inset 0 -3px currentColor;
+}
+#ocn-seo-settings button[value="save"] {
+  color: #fff;
+  background: #075984;
+  border-color: #075984;
+}
+#ocn-seo-settings button[value="save"]:is(:hover, :active) {
+  background: #06466a;
+  border-color: #06466a;
+}
+#ocn-seo-settings button[value="save_close"] {
+  color: var(--bs-body-color);
+  background: var(--bs-body-bg);
+  border-color: var(--bs-secondary-color);
+}
+#ocn-seo-settings button[value="save_close"]:is(:hover, :active) {
+  background: var(--bs-tertiary-bg);
+}
+#ocn-seo-settings :is(.nav-link, .ocn-ui-actions .btn, .seo-settings-status input):focus-visible {
+  outline: 2px solid var(--bs-body-color);
+  outline-offset: 2px;
+}
+@media (any-pointer: coarse), (max-width: 575px) {
+  #ocn-seo-settings > .card-body > .nav-tabs .nav-link,
+  #ocn-seo-settings .ocn-ui-actions .btn,
+  #ocn-seo-settings .seo-settings-status {
+    display: flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 575px) {
+  #ocn-seo-settings .ocn-ui-actions > .ocn-ui-leading {
+    flex-basis: 100%;
+  }
+}

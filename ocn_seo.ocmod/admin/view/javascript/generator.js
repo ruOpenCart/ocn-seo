@@ -5,7 +5,8 @@
   const text = root.dataset
   const ui = Object.fromEntries([...root.querySelectorAll('[data-gen]')].map(el => [el.dataset.gen, el]))
   const filters = Object.fromEntries([...root.querySelectorAll('[data-filter]')].map(el => [el.dataset.filter, el]))
-  const form = root.closest('form')
+  const form = document.getElementById('form-seo')
+  const dialog = root.closest('dialog')
   const scheme = document.getElementById('input-translit')
   const enabled = document.getElementById('input-status')
   const history = document.getElementById('input-url-history')
@@ -142,7 +143,7 @@
 
   async function run(action, targetPage = 1, final = false) {
     if (request || (action === 'apply' && (!review?.ticket || !ui.confirm.checked))) return
-    if (action === 'apply' && !confirmSeoRisk(document.getElementById('form-seo').dataset.riskReplace)) return
+    if (action === 'apply' && !confirmSeoRisk(form.dataset.riskReplace)) return
     applying = action === 'apply'
     const params = applying ? new URLSearchParams(review.params) : query()
     if (!applying && final) {
@@ -210,6 +211,29 @@
       }
     }
   }
+
+  const title = dialog.querySelector('h2')
+  const close = dialog.querySelector('header [data-ocn-dismiss]')
+  const footerClose = dialog.querySelector('footer [data-ocn-dismiss]')
+  dialog.addEventListener('keydown', event => {
+    if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.shiftKey && (event.target === close || event.target === title)) {
+      event.preventDefault()
+      footerClose.focus()
+    } else if (!event.shiftKey && event.target === footerClose) {
+      event.preventDefault()
+      close.focus()
+    }
+  })
+
+  dialog.addEventListener('ocn:dismiss', event => {
+    if (applying) {
+      event.preventDefault()
+      return
+    }
+    ui.confirm.checked = false
+    ui.apply.disabled = true
+  })
 
   ui.selectHead.dataset.label = ui.all.title
   ui.filters.addEventListener('input', invalidate)

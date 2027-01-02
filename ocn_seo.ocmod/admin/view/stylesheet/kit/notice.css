@@ -1,0 +1,15 @@
+[data-ocn-notice="ocn_seo"] { display: flow-root; overflow-wrap: anywhere; }
+[data-ocn-notice="ocn_seo"][hidden],
+[data-ocn-notice="ocn_seo"] [hidden],
+[data-ocn-notice-version="ocn_seo"] [hidden] { display: none !important; }
+[data-ocn-notice="ocn_seo"] [data-notice-close] {
+  width: 44px; height: 44px; padding: 0; font-size: 1.5rem; line-height: 1;
+}
+[data-ocn-notice="ocn_seo"] [data-notice-choice] {
+  display: flex; gap: .6rem; align-items: center; min-height: 44px;
+  margin: .5rem 0 0; cursor: pointer; color: inherit;
+}
+[data-ocn-notice="ocn_seo"] input { flex: none; margin: 0; }
+[data-ocn-notice-version="ocn_seo"] [data-notice-restore] { min-height: 44px; white-space: normal; }
+[data-ocn-notice="ocn_seo"] :focus-visible,
+[data-ocn-notice-version="ocn_seo"] :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
